@@ -573,6 +573,8 @@ add_files(
     tunnelbridge_cmd.cpp
     tunnelbridge_cmd.h
     tunnelbridge_map.h
+    modern_ui_gui.cpp
+    modern_ui_gui.h
     ui_theme.h
     vehicle.cpp
     vehicle_base.h

@@ -2090,6 +2090,22 @@ STR_CONFIG_SETTING_EXTRA_TREE_PLACEMENT_SPREAD_RAINFOREST       :Grow but only s
 STR_CONFIG_SETTING_EXTRA_TREE_PLACEMENT_SPREAD_ALL              :Grow and spread everywhere
 STR_CONFIG_SETTING_EXTRA_TREE_PLACEMENT_NO_GROWTH_NO_SPREAD     :Don't grow, don't spread {RED}(breaks lumber mill)
 
+STR_CONFIG_SETTING_INTERFACE_LAYOUT                             :Interface layout: {STRING2}
+STR_CONFIG_SETTING_INTERFACE_LAYOUT_HELPTEXT                    :Layout used the next time you open a game. The scenario editor uses the classic layout.
+STR_CONFIG_SETTING_INTERFACE_LAYOUT_CLASSIC                     :Classic
+STR_CONFIG_SETTING_INTERFACE_LAYOUT_MODERN                      :Modern
+STR_MODERN_UI_HOME                                              :Home
+STR_MODERN_UI_LINES                                             :Lines
+STR_MODERN_UI_FLEET                                             :Fleet
+STR_MODERN_UI_CONSTRUCTION                                      :Construction
+STR_MODERN_UI_TOWNS                                             :Towns
+STR_MODERN_UI_INDUSTRIES                                        :Industries
+STR_MODERN_UI_FINANCES                                          :Finances
+STR_MODERN_UI_ALERTS                                            :Alerts
+STR_MODERN_UI_SETTINGS                                          :Settings
+STR_MODERN_UI_PANEL                                             :Show or hide the context panel
+STR_MODERN_UI_HISTORY                                           :Show the message history
+STR_MODERN_UI_BALANCE                                           :Open company finances
 STR_CONFIG_SETTING_INTERFACE_THEME                              :Interface theme: {STRING2}
 STR_CONFIG_SETTING_INTERFACE_THEME_HELPTEXT                     :Appearance of the main toolbar, status bar and their menus
 STR_CONFIG_SETTING_INTERFACE_THEME_CLASSIC                      :Classic

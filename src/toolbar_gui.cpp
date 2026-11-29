@@ -9,6 +9,13 @@
 
 #include "stdafx.h"
 #include "ui_theme.h"
+#include "modern_ui_gui.h"
+#include "statusbar_gui.h"
+#include "town.h"
+#include "company_base.h"
+#include "core/backup_type.hpp"
+#include "progress.h"
+#include "zoom_func.h"
 #include "core/geometry_func.hpp"
 #include "gui.h"
 #include "spritecache.h"
@@ -2006,6 +2013,44 @@ static ToolbarButtonProc * const _toolbar_button_procs[] = {
 	ToolbarSwitchClick,
 };
 
+static bool IsToolbarActionDisabled(WidgetID widget)
+{
+	switch (widget) {
+		case WID_TN_PAUSE: return _networking && !_network_server;
+		case WID_TN_FAST_FORWARD: return _networking;
+		case WID_TN_RAILS: case WID_TN_ROADS: case WID_TN_TRAMS:
+		case WID_TN_WATER: case WID_TN_AIR: case WID_TN_LANDSCAPE:
+			return _local_company == COMPANY_SPECTATOR;
+		case WID_TN_STATIONS: case WID_TN_FINANCES:
+		case WID_TN_TRAINS: case WID_TN_ROADVEHS: case WID_TN_SHIPS: case WID_TN_AIRCRAFT:
+			return Company::GetNumItems() == 0;
+		case WID_TN_GOAL: return Goal::GetNumItems() == 0;
+		case WID_TN_STORY: return StoryPage::GetNumItems() == 0;
+		default: return false;
+	}
+}
+
+static void DispatchToolbarDropdown(WidgetID widget, int index)
+{
+	CallBackFunction cbf = _menu_clicked_procs[widget](index);
+	if (cbf != CallBackFunction::None) _last_started_action = cbf;
+}
+
+enum ModernToolbarWidgets : WidgetID {
+	WID_MT_DATE = WID_TN_END,
+	WID_MT_BALANCE,
+	WID_MT_HISTORY,
+	WID_MT_CONTEXT,
+};
+
+static void DrawModernToolbarIcon(const Rect &r, SpriteID sprite, bool active, bool disabled)
+{
+	if (active) GfxFillRect(r, UITheme::Selection);
+	const Rect icon = r.Shrink(ScaleGUITrad(2), 2);
+	GfxFillRect(icon, disabled ? UITheme::IconDisabled : UITheme::IconBackground);
+	DrawSpriteIgnorePadding(sprite, PAL_NONE, icon, {AlignmentH::Centre, AlignmentV::Middle});
+}
+
 /** Main toolbar. */
 struct MainToolbarWindow : Window {
 	MainToolbarWindow(WindowDesc &desc) : Window(desc)
@@ -2022,33 +2067,87 @@ struct MainToolbarWindow : Window {
 
 	void FindWindowPlacementAndResize(int, int def_height, bool allow_resize) override
 	{
+		if (UseModernUILayout()) _toolbar_width = _screen.width;
 		Window::FindWindowPlacementAndResize(_toolbar_width, def_height, allow_resize);
 	}
 
 	void OnPaint() override
 	{
-		/* If spectator, disable all construction buttons
-		 * ie : Build road, rail, ships, airports and landscaping
-		 * Since enabled state is the default, just disable when needed */
-		this->SetWidgetsDisabledState(_local_company == COMPANY_SPECTATOR, WID_TN_RAILS, WID_TN_ROADS, WID_TN_TRAMS, WID_TN_WATER, WID_TN_AIR, WID_TN_LANDSCAPE);
-		/* disable company list drop downs, if there are no companies */
-		this->SetWidgetsDisabledState(Company::GetNumItems() == 0, WID_TN_STATIONS, WID_TN_FINANCES, WID_TN_TRAINS, WID_TN_ROADVEHS, WID_TN_SHIPS, WID_TN_AIRCRAFT);
-
-		this->SetWidgetDisabledState(WID_TN_GOAL, Goal::GetNumItems() == 0);
-		this->SetWidgetDisabledState(WID_TN_STORY, StoryPage::GetNumItems() == 0);
-
+		for (WidgetID widget = WID_TN_PAUSE; widget < WID_TN_END; ++widget) {
+			/* Zoom state is maintained by HandleZoomMessage. */
+			if (widget == WID_TN_ZOOM_IN || widget == WID_TN_ZOOM_OUT) continue;
+			this->SetWidgetDisabledState(widget, IsToolbarActionDisabled(widget));
+		}
+		if (UseModernUILayout()) GfxFillRect(0, 0, this->width - 1, this->height - 1, UITheme::Control);
 		this->DrawWidgets();
+	}
+
+	void DrawWidget(const Rect &r, WidgetID widget) const override
+	{
+		if (!UseModernUILayout()) return;
+		const Rect text_rect = r.CentreToHeight(GetCharacterHeight(FontSize::Normal));
+		switch (widget) {
+			case WID_MT_DATE:
+				DrawString(text_rect, GetString(STR_JUST_DATE_LONG, TimerGameCalendar::date), UITheme::Text(), AlignmentH::Centre);
+				break;
+			case WID_MT_BALANCE: {
+				if (_local_company == COMPANY_SPECTATOR) {
+					DrawString(text_rect, STR_STATUSBAR_SPECTATOR, UITheme::Text(), AlignmentH::Centre);
+				} else if (_settings_game.difficulty.infinite_money) {
+					DrawString(text_rect, STR_STATUSBAR_INFINITE_MONEY, UITheme::Text(), AlignmentH::Centre);
+				} else if (const Company *c = Company::GetIfValid(_local_company); c != nullptr) {
+					DrawString(text_rect, GetString(STR_JUST_CURRENCY_LONG, c->money), UITheme::Text(c->money < 0 ? UITheme::Alert : UITheme::Positive), AlignmentH::Centre);
+				}
+				break;
+			}
+			case WID_TN_PAUSE: DrawModernToolbarIcon(r, SPR_IMG_PAUSE, this->IsWidgetLowered(widget), this->IsWidgetDisabled(widget)); break;
+			case WID_TN_FAST_FORWARD: DrawModernToolbarIcon(r, SPR_IMG_FASTFORWARD, this->IsWidgetLowered(widget), this->IsWidgetDisabled(widget)); break;
+			case WID_TN_ZOOM_IN: DrawModernToolbarIcon(r, SPR_IMG_ZOOMIN, false, this->IsWidgetDisabled(widget)); break;
+			case WID_TN_ZOOM_OUT: DrawModernToolbarIcon(r, SPR_IMG_ZOOMOUT, false, this->IsWidgetDisabled(widget)); break;
+			case WID_MT_HISTORY:
+				DrawModernToolbarIcon(r, SPR_IMG_MESSAGES, false, false);
+				if (HasStatusBarNewsReminder()) GfxFillRect(r.WithWidth(ScaleGUITrad(4), true).WithHeight(ScaleGUITrad(4)), UITheme::Alert);
+				break;
+			case WID_MT_CONTEXT: DrawModernToolbarIcon(r, SPR_IMG_SWITCH_TOOLBAR, IsModernContextOpen(), false); break;
+		}
+	}
+
+	void UpdateWidgetSize(WidgetID widget, Dimension &size, const Dimension &, Dimension &, Dimension &) override
+	{
+		if (!UseModernUILayout()) return;
+		Dimension text{};
+		if (widget == WID_MT_DATE) {
+			text = GetStringBoundingBox(GetString(STR_JUST_DATE_LONG, GetParamMaxValue(TimerGameCalendar::DateAtStartOfYear(CalendarTime::MAX_YEAR).base())));
+		} else if (widget == WID_MT_BALANCE) {
+			text = GetStringBoundingBox(GetString(STR_JUST_CURRENCY_LONG, GetParamMaxValue(UINT32_MAX)));
+			text = maxdim(text, GetStringBoundingBox(STR_STATUSBAR_INFINITE_MONEY));
+			text = maxdim(text, GetStringBoundingBox(STR_STATUSBAR_SPECTATOR));
+		} else {
+			return;
+		}
+		text.width = std::min<uint>(text.width + WidgetDimensions::scaled.hsep_wide * 2, ScaleGUITrad(112));
+		size = maxdim(size, text);
 	}
 
 	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
 	{
-		if (_game_mode != GameMode::Menu && !this->IsWidgetDisabled(widget)) _toolbar_button_procs[widget](this);
+		if (_game_mode == GameMode::Menu || HasModalProgress()) return;
+		switch (widget) {
+			case WID_MT_BALANCE:
+				if (Company::IsValidID(_local_company)) ShowCompanyFinances(_local_company);
+				return;
+			case WID_MT_HISTORY: ShowMessageHistory(); return;
+			case WID_MT_CONTEXT: ToggleModernContext(); return;
+			case WID_MT_DATE: return;
+			default:
+				if (!this->IsWidgetDisabled(widget)) _toolbar_button_procs[widget](this);
+				return;
+		}
 	}
 
 	void OnDropdownSelect(WidgetID widget, int index, int) override
 	{
-		CallBackFunction cbf = _menu_clicked_procs[widget](index);
-		if (cbf != CallBackFunction::None) _last_started_action = cbf;
+		DispatchToolbarDropdown(widget, index);
 	}
 
 	EventState OnHotkey(int hotkey) override
@@ -2121,8 +2220,24 @@ struct MainToolbarWindow : Window {
 		_last_started_action = CallBackFunction::None;
 	}
 
-	/** Refresh the state of pause / game-speed on a regular interval.*/
+	CompanyID balance_company = CompanyID::Invalid();
+	Money balance{};
+	bool infinite_money = false;
+
+	/** Refresh the state of pause and game speed, and invalidate the visible balance on changes. */
 	const IntervalTimer<TimerWindow> refresh_interval = {std::chrono::milliseconds(30), [this](auto) {
+		if (UseModernUILayout()) {
+			const Company *company = Company::GetIfValid(_local_company);
+			const Money current_balance = company != nullptr ? company->money : Money(0);
+			if (this->balance_company != _local_company) SetWindowDirty(WindowClass::ModernContext, 0);
+			if (this->balance_company != _local_company || this->balance != current_balance ||
+					this->infinite_money != _settings_game.difficulty.infinite_money) {
+				this->balance_company = _local_company;
+				this->balance = current_balance;
+				this->infinite_money = _settings_game.difficulty.infinite_money;
+				this->SetWidgetDirty(WID_MT_BALANCE);
+			}
+		}
 		if (this->IsWidgetLowered(WID_TN_PAUSE) != _pause_mode.Any()) {
 			this->ToggleWidgetLoweredState(WID_TN_PAUSE);
 			this->SetWidgetDirty(WID_TN_PAUSE);
@@ -2143,6 +2258,7 @@ struct MainToolbarWindow : Window {
 	{
 		if (!gui_scope) return;
 		HandleZoomMessage(this, *GetMainWindow()->viewport, WID_TN_ZOOM_IN, WID_TN_ZOOM_OUT);
+		if (UseModernUILayout()) SetWindowDirty(WindowClass::ModernContext, 0);
 	}
 
 	static inline HotkeyList hotkeys{"maintoolbar", {
@@ -2277,6 +2393,219 @@ static WindowDesc _toolb_normal_desc(
 	&MainToolbarWindow::hotkeys
 );
 
+
+static constexpr std::initializer_list<NWidgetPart> modern_toolbar_widgets = {
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_EMPTY, Colours::Invalid, WID_TN_PAUSE), SetMinimalSize(27, 24), SetToolTip(STR_TOOLBAR_TOOLTIP_PAUSE_GAME),
+		NWidget(WWT_EMPTY, Colours::Invalid, WID_TN_FAST_FORWARD), SetMinimalSize(27, 24), SetToolTip(STR_TOOLBAR_TOOLTIP_FORWARD),
+		NWidget(WWT_EMPTY, Colours::Invalid, WID_MT_DATE), SetMinimalSize(1, 24),
+		NWidget(WWT_EMPTY, Colours::Invalid, WID_MT_BALANCE), SetMinimalSize(1, 24), SetToolTip(STR_MODERN_UI_BALANCE),
+		NWidget(NWID_SPACER), SetFill(1, 0), SetResize(1, 0),
+		NWidget(WWT_EMPTY, Colours::Invalid, WID_TN_ZOOM_IN), SetMinimalSize(27, 24), SetToolTip(STR_TOOLBAR_TOOLTIP_ZOOM_THE_VIEW_IN),
+		NWidget(WWT_EMPTY, Colours::Invalid, WID_TN_ZOOM_OUT), SetMinimalSize(27, 24), SetToolTip(STR_TOOLBAR_TOOLTIP_ZOOM_THE_VIEW_OUT),
+		NWidget(WWT_EMPTY, Colours::Invalid, WID_MT_HISTORY), SetMinimalSize(27, 24), SetToolTip(STR_MODERN_UI_HISTORY),
+		NWidget(WWT_EMPTY, Colours::Invalid, WID_MT_CONTEXT), SetMinimalSize(27, 24), SetToolTip(STR_MODERN_UI_PANEL),
+	EndContainer(),
+};
+
+static WindowDesc modern_toolbar_desc(
+	WindowPosition::Manual, {}, 0, 0, WindowClass::MainToolbar, WindowClass::None,
+	{WindowDefaultFlag::NoFocus, WindowDefaultFlag::NoClose},
+	modern_toolbar_widgets, &MainToolbarWindow::hotkeys
+);
+
+namespace {
+
+StringID ModernActionLabel(WidgetID action)
+{
+	switch (action) {
+		case WID_TN_SMALL_MAP: return STR_MAP_MENU_MAP_OF_WORLD;
+		case WID_TN_COMPANIES: return STR_CONFIG_SETTING_COMPANY;
+		case WID_TN_TOWNS: return STR_TOWN_MENU_TOWN_DIRECTORY;
+		case WID_TN_INDUSTRIES: return STR_INDUSTRY_MENU_INDUSTRY_DIRECTORY;
+		case WID_TN_SUBSIDIES: return STR_SUBSIDIES_MENU_SUBSIDIES;
+		case WID_TN_FINANCES: return STR_MODERN_UI_FINANCES;
+		case WID_TN_LEAGUE: return STR_GRAPH_MENU_COMPANY_LEAGUE_TABLE;
+		case WID_TN_TRAINS: return STR_REPLACE_VEHICLE_TRAIN;
+		case WID_TN_ROADVEHS: return STR_REPLACE_ROAD_VEHICLES;
+		case WID_TN_SHIPS: return STR_REPLACE_VEHICLE_SHIP;
+		case WID_TN_AIRCRAFT: return STR_REPLACE_VEHICLE_AIRCRAFT;
+		case WID_TN_RAILS: return STR_RAIL_MENU_RAILROAD_CONSTRUCTION;
+		case WID_TN_ROADS: return STR_ROAD_MENU_ROAD_CONSTRUCTION;
+		case WID_TN_TRAMS: return STR_ROAD_MENU_TRAM_CONSTRUCTION;
+		case WID_TN_WATER: return STR_WATERWAYS_MENU_WATERWAYS_CONSTRUCTION;
+		case WID_TN_AIR: return STR_AIRCRAFT_MENU_AIRPORT_CONSTRUCTION;
+		case WID_TN_LANDSCAPE: return STR_LANDSCAPING_MENU_LANDSCAPING;
+		case WID_TN_SAVE: return STR_FILE_MENU_SAVE_GAME;
+		case WID_TN_MESSAGES: return STR_NEWS_MENU_LAST_MESSAGE_NEWS_REPORT;
+		case WID_TN_MUSIC_SOUND: return STR_TOOLBAR_SOUND_MUSIC;
+		case WID_TN_HELP: return STR_ABOUT_MENU_HELP;
+		default: return STR_TOOLBAR_TOOLTIP_PAUSE_GAME + action;
+	}
+}
+
+constexpr WidgetID modern_panel_heading = WID_TN_END;
+constexpr WidgetID modern_panel_history = WID_TN_END + 1;
+constexpr WidgetID modern_panel_town_name = WID_TN_END + 2;
+constexpr WidgetID modern_panel_town_population = WID_TN_END + 3;
+constexpr WidgetID modern_panel_land_info = WID_TN_END + 4;
+TownID inspected_town = TownID::Invalid();
+
+/* Only this constructor reads the span, through its NWidgetFunction. Existing
+ * windows keep their own widget tree when the interface scale changes. */
+std::span<const WidgetID> modern_panel_actions;
+
+std::unique_ptr<NWidgetBase> MakeModernActionPanel()
+{
+	auto column = std::make_unique<NWidgetVertical>();
+	const auto add_row = [&column](WidgetID widget, StringID tooltip) {
+		auto row = std::make_unique<NWidgetLeaf>(WWT_EMPTY, Colours::Invalid, widget, WidgetData{}, tooltip);
+		row->SetMinimalSize(1, 22);
+		row->SetFill(1, 0);
+		row->SetResize(1, 0);
+		column->Add(std::move(row));
+	};
+
+	add_row(modern_panel_heading, STR_MODERN_UI_PANEL);
+	for (WidgetID action : modern_panel_actions) {
+		StringID tooltip = STR_NULL;
+		if (action == modern_panel_history) {
+			tooltip = STR_MODERN_UI_HISTORY;
+		} else if (action == modern_panel_land_info) {
+			tooltip = STR_ABOUT_MENU_LAND_BLOCK_INFO;
+		} else if (action < WID_TN_END) {
+			tooltip = STR_TOOLBAR_TOOLTIP_PAUSE_GAME + action;
+		}
+		add_row(action, tooltip);
+	}
+	auto spacer = std::make_unique<NWidgetSpacer>(0, 0);
+	spacer->SetFill(1, 1);
+	spacer->SetResize(1, 1);
+	column->Add(std::move(spacer));
+	return column;
+}
+
+constexpr std::initializer_list<NWidgetPart> modern_panel_widgets = {NWidgetFunction(MakeModernActionPanel)};
+
+WindowDesc modern_panel_desc(
+	WindowPosition::Manual, {}, 0, 0, WindowClass::ModernContext, WindowClass::None,
+	{WindowDefaultFlag::NoFocus, WindowDefaultFlag::NoClose}, modern_panel_widgets
+);
+
+class ModernActionPanel : public Window {
+	const ModernUIArea area;
+
+public:
+	explicit ModernActionPanel(ModernUIArea area) : Window(modern_panel_desc), area(area)
+	{
+		this->InitNested(0);
+		this->flags.Reset(WindowFlag::WhiteBorder);
+	}
+
+	void OnPaint() override
+	{
+		GfxFillRect(0, 0, this->width - 1, this->height - 1, UITheme::Background);
+		this->DrawWidgets();
+	}
+
+	void DrawWidget(const Rect &r, WidgetID widget) const override
+	{
+		const Rect text_rect = r.CentreToHeight(GetCharacterHeight(FontSize::Normal));
+		if (widget == modern_panel_town_name || widget == modern_panel_town_population) {
+			const Town *town = Town::GetIfValid(inspected_town);
+			if (town == nullptr) return;
+			const Rect content = text_rect.Shrink(WidgetDimensions::scaled.hsep_wide, 0);
+			if (widget == modern_panel_town_name) {
+				DrawString(content, GetString(STR_TOWN_NAME, town->index), UITheme::Text(UITheme::Positive), AlignmentH::ForceLeft);
+			} else {
+				DrawString(content, GetString(STR_TOWN_VIEW_POPULATION_HOUSES, town->cache.population, town->cache.num_houses), UITheme::Text(UITheme::Muted), AlignmentH::ForceLeft);
+			}
+			return;
+		}
+
+		const bool heading = widget == modern_panel_heading;
+		const bool history = widget == modern_panel_history;
+		const bool land_info = widget == modern_panel_land_info;
+		const bool disabled = widget < WID_TN_END && IsToolbarActionDisabled(widget);
+		if (heading) {
+			GfxFillRect(r, UITheme::Control);
+			DrawString(text_rect.Shrink(WidgetDimensions::scaled.hsep_wide, 0), GetModernAreaName(this->area), UITheme::Text(), AlignmentH::ForceLeft);
+			const int middle = r.top + r.Height() / 2;
+			GfxFillRect(r.right - ScaleGUITrad(12), middle, r.right - ScaleGUITrad(5), middle, UITheme::Foreground);
+			return;
+		}
+
+		if (this->IsWidgetLowered(widget)) GfxFillRect(r, UITheme::Selection);
+		const int icon_width = ScaleGUITrad(24);
+		const auto sprite = history ? SPR_IMG_MESSAGES : land_info ? SPR_IMG_QUERY : std::get<2>(_toolbar_button_sprites[widget]);
+		const auto label = history ? STR_NEWS_MENU_MESSAGE_HISTORY_MENU : land_info ? STR_ABOUT_MENU_LAND_BLOCK_INFO : ModernActionLabel(widget);
+		DrawModernToolbarIcon(r.WithWidth(icon_width, false), sprite, false, disabled);
+		DrawString(text_rect.Indent(icon_width + WidgetDimensions::scaled.hsep_normal, false), label,
+				UITheme::Text(disabled ? UITheme::IconDisabled : UITheme::Foreground), AlignmentH::ForceLeft);
+	}
+
+	void OnClick(Point, WidgetID widget, int) override
+	{
+		if (HasModalProgress()) return;
+		if (widget == modern_panel_heading) {
+			ToggleModernContext();
+		} else if (widget == modern_panel_history) {
+			this->FoldOverlay();
+			ShowMessageHistory();
+		} else if (widget == modern_panel_land_info) {
+			this->FoldOverlay();
+			_last_started_action = PlaceLandBlockInfo();
+		} else if (widget == modern_panel_town_name && Town::IsValidID(inspected_town)) {
+			this->FoldOverlay();
+			ShowTownViewWindow(inspected_town);
+		} else if (widget < WID_TN_END && !IsToolbarActionDisabled(widget)) {
+			_toolbar_button_procs[widget](this);
+		}
+	}
+
+	void OnDropdownSelect(WidgetID widget, int index, int) override
+	{
+		this->FoldOverlay();
+		DispatchToolbarDropdown(widget, index);
+	}
+
+	void FoldOverlay()
+	{
+		if (GetModernMapRect(_screen.width, _screen.height).right >= this->left) ToggleModernContext();
+	}
+
+	const IntervalTimer<TimerGameCalendar> refresh_town = {{TimerGameCalendar::Trigger::Day, TimerGameCalendar::Priority::None}, [this](auto) {
+		if (this->area == ModernUIArea::Towns) {
+			this->SetWidgetDirty(modern_panel_town_name);
+			this->SetWidgetDirty(modern_panel_town_population);
+		}
+	}};
+};
+
+} // namespace
+
+void SetModernInspectedTown(TownID town)
+{
+	inspected_town = town;
+	SetWindowDirty(WindowClass::ModernContext, 0);
+}
+
+void ShowModernActionPanel(ModernUIArea area)
+{
+	static constexpr WidgetID home[] = {WID_TN_SMALL_MAP, WID_TN_COMPANIES, WID_TN_STORY, WID_TN_GOAL, modern_panel_land_info};
+	static constexpr WidgetID fleet[] = {WID_TN_TRAINS, WID_TN_ROADVEHS, WID_TN_SHIPS, WID_TN_AIRCRAFT};
+	static constexpr WidgetID construction[] = {WID_TN_RAILS, WID_TN_ROADS, WID_TN_TRAMS, WID_TN_WATER, WID_TN_AIR, WID_TN_LANDSCAPE};
+	static constexpr WidgetID towns[] = {WID_TN_TOWNS, WID_TN_STATIONS, modern_panel_town_name, modern_panel_town_population};
+	static constexpr WidgetID industries[] = {WID_TN_INDUSTRIES};
+	static constexpr WidgetID finances[] = {WID_TN_FINANCES, WID_TN_GRAPHS, WID_TN_LEAGUE, WID_TN_SUBSIDIES};
+	static constexpr WidgetID alerts[] = {modern_panel_history, WID_TN_MESSAGES};
+	static constexpr WidgetID settings[] = {WID_TN_SETTINGS, WID_TN_SAVE, WID_TN_MUSIC_SOUND, WID_TN_HELP};
+	static constexpr std::array<std::span<const WidgetID>, to_underlying(ModernUIArea::End)> actions{
+		home, {}, fleet, construction, towns, industries, finances, alerts, settings,
+	};
+	AutoRestoreBackup backup(modern_panel_actions, actions[to_underlying(area)]);
+	new ModernActionPanel(area);
+}
 
 /* --- Toolbar handling for the scenario editor */
 
@@ -2628,6 +2957,6 @@ void AllocateToolbar()
 	if (_game_mode == GameMode::Editor) {
 		new ScenarioEditorToolbarWindow(_toolb_scen_desc);
 	} else {
-		new MainToolbarWindow(_toolb_normal_desc);
+		new MainToolbarWindow(UseModernUILayout() ? modern_toolbar_desc : _toolb_normal_desc);
 	}
 }

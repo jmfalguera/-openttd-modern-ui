@@ -8,6 +8,7 @@
 /** @file main_gui.cpp Handling of the main viewport. */
 
 #include "stdafx.h"
+#include "modern_ui_gui.h"
 #include "spritecache.h"
 #include "window_gui.h"
 #include "window_func.h"
@@ -173,7 +174,9 @@ void FixTitleGameZoom(int zoom_adjust)
 }
 
 static constexpr std::initializer_list<NWidgetPart> _nested_main_window_widgets = {
-	NWidget(NWID_VIEWPORT, Colours::Invalid, WID_M_VIEWPORT), SetResize(1, 1),
+	NWidget(NWID_VERTICAL),
+		NWidget(NWID_VIEWPORT, Colours::Invalid, WID_M_VIEWPORT), SetResize(1, 1),
+	EndContainer(),
 };
 
 enum GlobalHotKeys : int32_t {
@@ -207,6 +210,7 @@ enum GlobalHotKeys : int32_t {
 
 struct MainWindow : Window
 {
+	bool modern_viewport = false;
 	MainWindow(WindowDesc &desc) : Window(desc)
 	{
 		this->InitNested(0);
@@ -450,7 +454,25 @@ struct MainWindow : Window
 	{
 		if (this->viewport != nullptr) {
 			NWidgetViewport *nvp = this->GetWidget<NWidgetViewport>(WID_M_VIEWPORT);
+			const bool modern = UseModernUILayout();
+			const Rect area = modern ? GetModernMapRect(this->width, this->height) : Rect{0, 0, this->width - 1, this->height - 1};
+			const int old_width = this->viewport->virtual_width;
+			const int old_height = this->viewport->virtual_height;
+			nvp->AssignSizePosition(SizingType::Resize, area.left, area.top, area.Width(), area.Height(), false);
 			nvp->UpdateViewportCoordinates(this);
+			if (modern || this->modern_viewport) {
+				auto &vp = *this->viewport;
+				const int dx = (old_width - vp.virtual_width) / 2;
+				const int dy = (old_height - vp.virtual_height) / 2;
+				vp.virtual_left += dx;
+				vp.virtual_top += dy;
+				vp.scrollpos_x += dx;
+				vp.scrollpos_y += dy;
+				vp.dest_scrollpos_x += dx;
+				vp.dest_scrollpos_y += dy;
+				this->SetDirty();
+			}
+			this->modern_viewport = modern;
 			this->refresh_timeout.Reset();
 		}
 	}
@@ -577,12 +599,17 @@ void SetupColoursAndInitialWindow()
  */
 void ShowVitalWindows()
 {
+	StartModernUILayout();
 	AllocateToolbar();
 
 	/* Status bad only for normal games */
 	if (_game_mode == GameMode::Editor) return;
 
 	ShowStatusBar();
+	if (UseModernUILayout()) {
+		ShowModernNavigation();
+		RelocateAllWindows(_screen.width, _screen.height);
+	}
 }
 
 /**

@@ -8,6 +8,7 @@
 /** @file town_gui.cpp GUI for towns. */
 
 #include "stdafx.h"
+#include "modern_ui_gui.h"
 #include "town.h"
 #include "viewport_func.h"
 #include "error.h"
@@ -682,6 +683,7 @@ static WindowDesc _town_editor_view_desc(
 
 void ShowTownViewWindow(TownID town)
 {
+	if (UseModernUILayout()) SetModernInspectedTown(town);
 	if (_game_mode == GameMode::Editor) {
 		AllocateWindowDescFront<TownViewWindow>(_town_editor_view_desc, town);
 	} else {
@@ -994,6 +996,7 @@ public:
 
 				const Town *t = *it;
 				assert(t != nullptr);
+				if (UseModernUILayout()) SetModernInspectedTown(t->index);
 				if (IsCtrlPressed()) {
 					ShowExtraViewportWindow(t->xy);
 				} else {

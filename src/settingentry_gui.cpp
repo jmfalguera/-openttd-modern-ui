@@ -655,6 +655,7 @@ SettingsContainer &GetSettingsTree()
 				construction->Add(new SettingEntry("gui.auto_remove_signals"));
 			}
 
+			interface->Add(new SettingEntry("gui.interface_layout"));
 			interface->Add(new SettingEntry("gui.interface_theme"));
 			interface->Add(new SettingEntry("gui.toolbar_pos"));
 			interface->Add(new SettingEntry("gui.statusbar_pos"));

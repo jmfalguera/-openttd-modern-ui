@@ -749,6 +749,9 @@ enum class WindowClass : uint16_t {
 	 */
 	Help,
 
+	ModernNavigation, ///< Fixed navigation rail.
+	ModernContext, ///< Fixed context action panel.
+
 	Invalid = 0xFFFF, ///< Invalid window.
 };
 

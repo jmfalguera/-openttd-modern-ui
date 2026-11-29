@@ -2048,6 +2048,22 @@ STR_CONFIG_SETTING_EXTRA_TREE_PLACEMENT_SPREAD_RAINFOREST       :Crecer, pero s�
 STR_CONFIG_SETTING_EXTRA_TREE_PLACEMENT_SPREAD_ALL              :Crecer y extender en cualquier parte
 STR_CONFIG_SETTING_EXTRA_TREE_PLACEMENT_NO_GROWTH_NO_SPREAD     :No crecer y no extender {RED}(inutiliza los aserraderos)
 
+STR_CONFIG_SETTING_INTERFACE_LAYOUT                             :Distribución de interfaz: {STRING}
+STR_CONFIG_SETTING_INTERFACE_LAYOUT_HELPTEXT                    :Distribución que se aplicará al volver a abrir una partida. El editor de escenarios usa la distribución clásica.
+STR_CONFIG_SETTING_INTERFACE_LAYOUT_CLASSIC                     :Clásica
+STR_CONFIG_SETTING_INTERFACE_LAYOUT_MODERN                      :Moderna
+STR_MODERN_UI_HOME                                              :Inicio
+STR_MODERN_UI_LINES                                             :Líneas
+STR_MODERN_UI_FLEET                                             :Flota
+STR_MODERN_UI_CONSTRUCTION                                      :Construcción
+STR_MODERN_UI_TOWNS                                             :Ciudades
+STR_MODERN_UI_INDUSTRIES                                        :Industrias
+STR_MODERN_UI_FINANCES                                          :Finanzas
+STR_MODERN_UI_ALERTS                                            :Alertas
+STR_MODERN_UI_SETTINGS                                          :Configuración
+STR_MODERN_UI_PANEL                                             :Mostrar u ocultar el panel contextual
+STR_MODERN_UI_HISTORY                                           :Mostrar el historial de mensajes
+STR_MODERN_UI_BALANCE                                           :Abrir las cuentas de la compañía
 STR_CONFIG_SETTING_INTERFACE_THEME                              :Tema de interfaz: {STRING}
 STR_CONFIG_SETTING_INTERFACE_THEME_HELPTEXT                     :Apariencia de la barra de herramientas, la barra de estado y sus menús
 STR_CONFIG_SETTING_INTERFACE_THEME_CLASSIC                      :Clásico

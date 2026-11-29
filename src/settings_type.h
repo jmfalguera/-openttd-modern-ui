@@ -238,6 +238,7 @@ struct GUISettings {
 	uint8_t advanced_vehicle_list; ///< use the "advanced" vehicle list
 	uint8_t loading_indicators; ///< show loading indicators
 	DefaultRailRoadType default_rail_road_type; ///< the default rail type for the rail/road/tram GUI
+	uint8_t interface_layout; ///< In-game distribution (0 = classic, 1 = modern).
 	uint8_t interface_theme; ///< Interface theme (0 = classic, 1 = dark).
 	uint8_t toolbar_pos; ///< position of toolbars, 0=left, 1=center, 2=right
 	uint8_t statusbar_pos; ///< position of statusbar, 0=left, 1=center, 2=right

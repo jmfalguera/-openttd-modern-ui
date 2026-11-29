@@ -9,6 +9,7 @@
 
 #include "stdafx.h"
 #include "ui_theme.h"
+#include "modern_ui_gui.h"
 #include "core/backup_type.hpp"
 #include "gfx_func.h"
 #include "news_func.h"
@@ -105,6 +106,12 @@ struct StatusBarWindow : Window {
 		size = maxdim(d, size);
 	}
 
+	void OnPaint() override
+	{
+		if (UseModernUILayout()) GfxFillRect(0, 0, this->width - 1, this->height - 1, UITheme::Control);
+		this->DrawWidgets();
+	}
+
 	void DrawWidget(const Rect &r, WidgetID widget) const override
 	{
 		const bool dark = UITheme::AppliesTo(*this);
@@ -159,7 +166,7 @@ struct StatusBarWindow : Window {
 					}
 				}
 
-				if (!this->reminder_timeout.HasFired()) {
+				if (!UseModernUILayout() && !this->reminder_timeout.HasFired()) {
 					Dimension icon_size = GetSpriteSize(SPR_UNREAD_NEWS);
 					DrawSprite(SPR_UNREAD_NEWS, PAL_NONE, tr.right - icon_size.width, CentreBounds(r.top, r.bottom, icon_size.height));
 				}
@@ -186,6 +193,7 @@ struct StatusBarWindow : Window {
 				this->reminder_timeout.Abort(); // ... and reminder
 				break;
 		}
+		if (UseModernUILayout()) SetWindowDirty(WindowClass::MainToolbar, 0);
 	}
 
 	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
@@ -209,10 +217,12 @@ struct StatusBarWindow : Window {
 
 	TimeoutTimer<TimerWindow> reminder_timeout = {REMINDER_START, [this]() {
 		this->SetWidgetDirty(WID_S_MIDDLE);
+		if (UseModernUILayout()) SetWindowDirty(WindowClass::MainToolbar, 0);
 	}};
 
 	const IntervalTimer<TimerGameCalendar> daily_interval = {{TimerGameCalendar::Trigger::Day, TimerGameCalendar::Priority::None}, [this](auto) {
 		this->SetWidgetDirty(WID_S_LEFT);
+		if (UseModernUILayout()) SetWindowDirty(WindowClass::MainToolbar, 0);
 	}};
 };
 
@@ -232,6 +242,24 @@ static WindowDesc _main_status_desc(
 	_nested_main_status_widgets
 );
 
+static constexpr std::initializer_list<NWidgetPart> _modern_status_widgets = {
+	NWidget(WWT_EMPTY, Colours::Invalid, WID_S_MIDDLE), SetMinimalSize(1, 15), SetResize(1, 0),
+		SetToolTip(STR_STATUSBAR_TOOLTIP_SHOW_LAST_NEWS),
+};
+
+static WindowDesc _modern_status_desc(
+	WindowPosition::Manual, {}, 0, 0,
+	WindowClass::Statusbar, WindowClass::None,
+	{WindowDefaultFlag::NoFocus, WindowDefaultFlag::NoClose},
+	_modern_status_widgets
+);
+
+bool HasStatusBarNewsReminder()
+{
+	const auto *w = dynamic_cast<StatusBarWindow *>(FindWindowById(WindowClass::Statusbar, 0));
+	return w != nullptr && !w->reminder_timeout.HasFired();
+}
+
 /**
  * Checks whether the news ticker is currently being used.
  * @return \c true iff the status bar exists and the ticker is in use.
@@ -247,5 +275,5 @@ bool IsNewsTickerShown()
  */
 void ShowStatusBar()
 {
-	new StatusBarWindow(_main_status_desc);
+	new StatusBarWindow(UseModernUILayout() ? _modern_status_desc : _main_status_desc);
 }

@@ -8,6 +8,7 @@
 /** @file widget.cpp Handling of the default/simple widgets. */
 
 #include "stdafx.h"
+#include "modern_ui_gui.h"
 #include "core/backup_type.hpp"
 #include "company_func.h"
 #include "settings_gui.h"
@@ -32,10 +33,11 @@ WidgetDimensions WidgetDimensions::scaled = {};
 
 bool UITheme::AppliesTo(const Window &w)
 {
-	if (_settings_client.gui.interface_theme != 1) return false;
-
 	const Window *owner = w.window_class == WindowClass::DropdownMenu ? w.parent : &w;
-	return owner != nullptr && (owner->window_class == WindowClass::MainToolbar || owner->window_class == WindowClass::Statusbar);
+	if (owner == nullptr) return false;
+	if (owner->window_class == WindowClass::ModernContext || owner->window_class == WindowClass::ModernNavigation) return true;
+	return (UseModernUILayout() || _settings_client.gui.interface_theme == 1) &&
+			(owner->window_class == WindowClass::MainToolbar || owner->window_class == WindowClass::Statusbar);
 }
 
 static std::string GetStringForWidget(const Window *w, const NWidgetCore *nwid, bool secondary = false)
@@ -3184,7 +3186,8 @@ void NWidgetLeaf::Draw(const Window *w)
 	if (this->index >= 0) w->DrawWidget(r, this->index);
 
 	bool themed_image = dark && (this->type == WWT_IMGBTN || this->type == WWT_PUSHIMGBTN || this->type == WWT_IMGBTN_2);
-	if (this->IsDisabled() && this->type != WWT_BOOLBTN && !themed_image) {
+	const bool modern_toolbar = this->type == WWT_EMPTY && w->window_class == WindowClass::MainToolbar && UseModernUILayout();
+	if (this->IsDisabled() && this->type != WWT_BOOLBTN && !themed_image && !modern_toolbar) {
 		/* WWT_BOOLBTN is excluded as it draws its own disabled state. */
 		GfxFillRect(r.Shrink(WidgetDimensions::scaled.bevel), GetColourGradient(this->colour, Shade::Darker), FillRectMode::Checker);
 	}

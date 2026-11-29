@@ -21,6 +21,7 @@ enum StatusBarInvalidate : uint8_t {
 };
 
 bool IsNewsTickerShown();
+bool HasStatusBarNewsReminder();
 void ShowStatusBar();
 
 #endif /* STATUSBAR_GUI_H */

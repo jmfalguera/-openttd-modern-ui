@@ -8,6 +8,7 @@
 /** @file window.cpp Windowing system, widgets and events. */
 
 #include "stdafx.h"
+#include "modern_ui_gui.h"
 #include "company_func.h"
 #include "gfx_func.h"
 #include "console_func.h"
@@ -1343,6 +1344,8 @@ static inline bool IsVitalWindow(const Window *w)
 	switch (w->window_class) {
 		case WindowClass::MainToolbar:
 		case WindowClass::Statusbar:
+		case WindowClass::ModernNavigation:
+		case WindowClass::ModernContext:
 		case WindowClass::News:
 		case WindowClass::NetworkChat:
 			return true;
@@ -1390,6 +1393,8 @@ static uint GetWindowZPriority(WindowClass wc)
 
 		case WindowClass::MainToolbar:
 		case WindowClass::Statusbar:
+		case WindowClass::ModernNavigation:
+		case WindowClass::ModernContext:
 			++z_priority;
 			[[fallthrough]];
 
@@ -1670,7 +1675,8 @@ static Point GetAutoPlacePosition(int width, int height)
 	/* First attempt, try top-left of the screen */
 	const Window *main_toolbar = FindWindowByClass(WindowClass::MainToolbar);
 	const int toolbar_y =  main_toolbar != nullptr ? main_toolbar->height : 0;
-	if (IsGoodAutoPlace1(rtl ? _screen.width - width : 0, toolbar_y, width, height, toolbar_y, pt)) return pt;
+	const Rect area = UseModernUILayout() ? GetModernMapRect(_screen.width, _screen.height) : Rect{0, toolbar_y, _screen.width - 1, _screen.height - 1};
+	if (IsGoodAutoPlace1(rtl ? area.right + 1 - width : area.left, toolbar_y, width, height, toolbar_y, pt)) return pt;
 
 	/* Second attempt, try around all existing windows.
 	 * The new window must be entirely on-screen, and not overlap with an existing window.
@@ -1705,7 +1711,7 @@ static Point GetAutoPlacePosition(int width, int height)
 	/* Fourth and final attempt, put window at diagonal starting from (0, toolbar_y), try multiples
 	 * of the closebox
 	 */
-	int left = rtl ? _screen.width - width : 0, top = toolbar_y;
+	int left = rtl ? area.right + 1 - width : area.left, top = toolbar_y;
 	int offset_x = rtl ? -(int)NWidgetLeaf::closebox_dimension.width : (int)NWidgetLeaf::closebox_dimension.width;
 	int offset_y = std::max<int>(NWidgetLeaf::closebox_dimension.height, GetCharacterHeight(FontSize::Normal) + WidgetDimensions::scaled.captiontext.Vertical());
 
@@ -1733,6 +1739,11 @@ Point GetToolbarAlignedWindowPosition(int window_width)
 {
 	const Window *w = FindWindowById(WindowClass::MainToolbar, 0);
 	assert(w != nullptr);
+	if (UseModernUILayout()) {
+		const Rect area = GetModernMapRect(_screen.width, _screen.height);
+		const int x = _current_text_dir == TD_RTL ? area.left : std::max(area.left, area.right + 1 - window_width);
+		return {x, area.top};
+	}
 	Point pt = { _current_text_dir == TD_RTL ? w->left : (w->left + w->width) - window_width, w->top + w->height };
 	return pt;
 }
@@ -2117,6 +2128,10 @@ static void EnsureVisibleCaption(Window *w, int nx, int ny)
 		/* Make sure the window doesn't leave the screen */
 		nx = Clamp(nx, min_visible - caption_rect.right, _screen.width - min_visible - caption_rect.left);
 		ny = Clamp(ny, 0, _screen.height - min_visible);
+		if (UseModernUILayout()) {
+			const Rect area = GetModernMapRect(_screen.width, _screen.height);
+			nx = Clamp(nx, area.left + min_visible - caption_rect.right, area.right + 1 - min_visible - caption_rect.left);
+		}
 
 		/* Make sure the title bar isn't hidden behind the main tool bar or the status bar. */
 		PreventHiding(&nx, &ny, caption_rect, FindWindowById(WindowClass::MainToolbar, 0), w->left, PreventHideDirection::Down);
@@ -3476,8 +3491,13 @@ void CloseConstructionWindows()
 /** Close all always on-top windows to get an empty screen */
 void HideVitalWindows()
 {
+	const bool was_modern = UseModernUILayout();
+	HideModernNavigation();
 	CloseWindowById(WindowClass::MainToolbar, 0);
 	CloseWindowById(WindowClass::Statusbar, 0);
+	if (was_modern) {
+		if (Window *main = FindWindowById(WindowClass::MainWindow, 0); main != nullptr) main->OnResize();
+	}
 }
 
 void ReInitWindow(Window *w, bool zoom_changed)
@@ -3549,7 +3569,7 @@ static int PositionWindow(Window *w, WindowClass clss, int setting)
 int PositionMainToolbar(Window *w)
 {
 	Debug(Facility::Misc, Severity::Debug1, "Repositioning Main Toolbar...");
-	return PositionWindow(w, WindowClass::MainToolbar, _settings_client.gui.toolbar_pos);
+	return PositionWindow(w, WindowClass::MainToolbar, UseModernUILayout() ? 0 : _settings_client.gui.toolbar_pos);
 }
 
 /**
@@ -3560,7 +3580,7 @@ int PositionMainToolbar(Window *w)
 int PositionStatusbar(Window *w)
 {
 	Debug(Facility::Misc, Severity::Debug1, "Repositioning statusbar...");
-	return PositionWindow(w, WindowClass::Statusbar, _settings_client.gui.statusbar_pos);
+	return PositionWindow(w, WindowClass::Statusbar, UseModernUILayout() ? 0 : _settings_client.gui.statusbar_pos);
 }
 
 /**
@@ -3581,6 +3601,14 @@ int PositionNewsMessage(Window *w)
  */
 int PositionNetworkChatWindow(Window *w)
 {
+	if (UseModernUILayout()) {
+		if (w == nullptr) w = FindWindowById(WindowClass::NetworkChat, 0);
+		if (w == nullptr) return 0;
+		w->SetDirty();
+		w->left = GetModernMapRect(_screen.width, _screen.height).left;
+		w->SetDirty();
+		return w->left;
+	}
 	Debug(Facility::Misc, Severity::Debug1, "Repositioning network chat window...");
 	return PositionWindow(w, WindowClass::NetworkChat, _settings_client.gui.statusbar_pos);
 }
@@ -3611,7 +3639,8 @@ void RelocateAllWindows(int neww, int newh)
 {
 	CloseWindowByClass(WindowClass::DropdownMenu);
 
-	/* Reposition toolbar then status bar before other all windows. */
+	/* Reposition fixed surfaces before floating windows. */
+	if (UseModernUILayout()) _toolbar_width = neww;
 	if (Window *wt = FindWindowById(WindowClass::MainToolbar, 0); wt != nullptr) {
 		ResizeWindow(wt, std::min<uint>(neww, _toolbar_width) - wt->width, 0, false);
 		wt->left = PositionMainToolbar(wt);
@@ -3622,6 +3651,8 @@ void RelocateAllWindows(int neww, int newh)
 		ws->top = newh - ws->height;
 		ws->left = PositionStatusbar(ws);
 	}
+
+	if (UseModernUILayout()) RelayoutModernNavigation(neww);
 
 	for (Window *w : Window::Iterate()) {
 		int left, top;
@@ -3637,6 +3668,8 @@ void RelocateAllWindows(int neww, int newh)
 
 			case WindowClass::MainToolbar:
 			case WindowClass::Statusbar:
+			case WindowClass::ModernNavigation:
+			case WindowClass::ModernContext:
 				continue;
 
 			case WindowClass::News:
@@ -3644,12 +3677,14 @@ void RelocateAllWindows(int neww, int newh)
 				left = PositionNewsMessage(w);
 				break;
 
-			case WindowClass::NetworkChat:
-				ResizeWindow(w, std::min<uint>(neww, _toolbar_width) - w->width, 0, false);
+			case WindowClass::NetworkChat: {
+				const int available = UseModernUILayout() ? GetModernMapRect(neww, newh).Width() : std::min<uint>(neww, _toolbar_width);
+				ResizeWindow(w, available - w->width, 0, false);
 
-				top = newh - w->height - FindWindowById(WindowClass::Statusbar, 0)->height;
+				top = GetMainViewBottom() - w->height;
 				left = PositionNetworkChatWindow(w);
 				break;
+			}
 
 			case WindowClass::Console:
 				IConsoleResize(w);

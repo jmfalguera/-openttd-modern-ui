@@ -8,6 +8,7 @@
 /** @file dropdown.cpp Implementation of the dropdown widget. */
 
 #include "stdafx.h"
+#include "modern_ui_gui.h"
 #include "core/backup_type.hpp"
 #include "dropdown_type.h"
 #include "dropdown_func.h"
@@ -315,6 +316,12 @@ struct DropdownWindow : Window {
 			this->position.x = button_rect.left;
 		}
 
+		if (UseModernUILayout() && this->parent->window_class == WindowClass::ModernContext) {
+			/* Right dock: align to the end of the row and keep wide menus on-screen. */
+			const int width = widget_dim.width + (list_dim.height > widget_dim.height ? NWidgetScrollbar::GetVerticalDimension().width : 0);
+			this->position.x = std::max(0, std::min(button_rect.right + 1, _screen.width) - width);
+		}
+
 		this->initial_dim = widget_dim;
 		this->items_dim = widget_dim;
 		this->GetWidget<NWidgetStacked>(WID_DM_SHOW_SCROLL)->SetDisplayedPlane(list_dim.height > widget_dim.height ? 0 : SZSP_NONE);
@@ -598,6 +605,7 @@ void ShowDropDownList(Window *w, DropDownList &&list, int selected, WidgetID but
 	NWidgetCore *nwi = w->GetWidget<NWidgetCore>(button);
 	Rect wi_rect      = nwi->GetCurrentRect();
 	Colours wi_colour = nwi->colour;
+	if (w->window_class == WindowClass::ModernContext) wi_colour = Colours::Grey;
 
 	if ((nwi->type & WWT_MASK) == NWID_BUTTON_DROPDOWN) {
 		nwi->disp_flags.Set(NWidgetDisplayFlag::DropdownActive);

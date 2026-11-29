@@ -8,6 +8,7 @@
 /** @file network_chat_gui.cpp GUI for handling chat messages. */
 
 #include "../stdafx.h"
+#include "../modern_ui_gui.h"
 #include "../strings_func.h"
 #include "../autocompletion.h"
 #include "../blitter/factory.hpp"
@@ -338,7 +339,8 @@ struct NetworkChatWindow : public Window {
 
 	void FindWindowPlacementAndResize(int, int def_height, bool allow_resize) override
 	{
-		Window::FindWindowPlacementAndResize(_toolbar_width, def_height, allow_resize);
+		const int width = UseModernUILayout() ? GetModernMapRect(_screen.width, _screen.height).Width() : _toolbar_width;
+		Window::FindWindowPlacementAndResize(width, def_height, allow_resize);
 	}
 
 	/**
@@ -353,8 +355,7 @@ struct NetworkChatWindow : public Window {
 
 	Point OnInitialPosition([[maybe_unused]] int16_t sm_width, [[maybe_unused]] int16_t sm_height, [[maybe_unused]] int window_number) override
 	{
-		Point pt = { 0, _screen.height - sm_height - FindWindowById(WindowClass::Statusbar, 0)->height };
-		return pt;
+		return {0, GetMainViewBottom() - sm_height};
 	}
 
 	std::string GetWidgetString(WidgetID widget, StringID stringid) const override
