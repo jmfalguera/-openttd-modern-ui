@@ -8,6 +8,7 @@
 /** @file statusbar_gui.cpp The GUI for the bottom status bar. */
 
 #include "stdafx.h"
+#include "ui_theme.h"
 #include "core/backup_type.hpp"
 #include "gfx_func.h"
 #include "news_func.h"
@@ -36,7 +37,7 @@
 
 #include "safeguards.h"
 
-static bool DrawScrollingStatusText(const NewsItem &ni, int scroll_pos, int left, int right, int top, int bottom)
+static bool DrawScrollingStatusText(const NewsItem &ni, int scroll_pos, int left, int right, int top, int bottom, ExtendedTextColour colour)
 {
 	/* Replace newlines and the likes with spaces. */
 	std::string message = StrMakeValid(ni.GetStatusText(), StringValidationSetting::ReplaceTabCrNlWithSpace);
@@ -48,7 +49,7 @@ static bool DrawScrollingStatusText(const NewsItem &ni, int scroll_pos, int left
 	int pos = (_current_text_dir == TD_RTL) ? (scroll_pos - width) : (right - scroll_pos - left);
 
 	AutoRestoreBackup dpi_backup(_cur_dpi, &tmp_dpi);
-	DrawString(pos, INT16_MAX, 0, message, TextColour::LightBlue, AlignmentH::ForceLeft);
+	DrawString(pos, INT16_MAX, 0, message, colour, AlignmentH::ForceLeft);
 
 	return (_current_text_dir == TD_RTL) ? (pos < right - left) : (pos + width > 0);
 }
@@ -106,24 +107,28 @@ struct StatusBarWindow : Window {
 
 	void DrawWidget(const Rect &r, WidgetID widget) const override
 	{
+		const bool dark = UITheme::AppliesTo(*this);
+		const auto text = dark ? UITheme::Text() : ExtendedTextColour{TextColour::White};
+		const auto embedded = dark ? UITheme::Text() : ExtendedTextColour{TextColour::FromString};
+		const auto alert = dark ? UITheme::Text(UITheme::Alert) : embedded;
 		Rect tr = r.Shrink(WidgetDimensions::scaled.framerect, RectPadding::zero);
 		tr.top = CentreBounds(r.top, r.bottom, GetCharacterHeight(FontSize::Normal));
 		switch (widget) {
 			case WID_S_LEFT:
 				/* Draw the date */
-				DrawString(tr, GetString(STR_JUST_DATE_LONG, TimerGameCalendar::date), TextColour::White, AlignmentH::Centre);
+				DrawString(tr, GetString(STR_JUST_DATE_LONG, TimerGameCalendar::date), text, AlignmentH::Centre);
 				break;
 
 			case WID_S_RIGHT: {
 				if (_local_company == COMPANY_SPECTATOR) {
-					DrawString(tr, STR_STATUSBAR_SPECTATOR, TextColour::FromString, AlignmentH::Centre);
+					DrawString(tr, STR_STATUSBAR_SPECTATOR, embedded, AlignmentH::Centre);
 				} else if (_settings_game.difficulty.infinite_money) {
-					DrawString(tr, STR_STATUSBAR_INFINITE_MONEY, TextColour::FromString, AlignmentH::Centre);
+					DrawString(tr, STR_STATUSBAR_INFINITE_MONEY, embedded, AlignmentH::Centre);
 				} else {
 					/* Draw company money, if any */
 					const Company *c = Company::GetIfValid(_local_company);
 					if (c != nullptr) {
-						DrawString(tr, GetString(STR_JUST_CURRENCY_LONG, c->money), TextColour::White, AlignmentH::Centre);
+						DrawString(tr, GetString(STR_JUST_CURRENCY_LONG, c->money), dark ? UITheme::Text(c->money < 0 ? UITheme::Alert : UITheme::Positive) : text, AlignmentH::Centre);
 					}
 				}
 				break;
@@ -132,25 +137,25 @@ struct StatusBarWindow : Window {
 			case WID_S_MIDDLE:
 				/* Draw status bar */
 				if (this->saving) { // true when saving is active
-					DrawString(tr, STR_STATUSBAR_SAVING_GAME, TextColour::FromString, {AlignmentH::Centre, AlignmentV::Middle});
+					DrawString(tr, STR_STATUSBAR_SAVING_GAME, alert, {AlignmentH::Centre, AlignmentV::Middle});
 				} else if (_do_autosave) {
-					DrawString(tr, STR_STATUSBAR_AUTOSAVE, TextColour::FromString, AlignmentH::Centre);
+					DrawString(tr, STR_STATUSBAR_AUTOSAVE, alert, AlignmentH::Centre);
 				} else if (_pause_mode.Any()) {
 					StringID msg = _pause_mode.Test(PauseMode::LinkGraph) ? STR_STATUSBAR_PAUSED_LINK_GRAPH : STR_STATUSBAR_PAUSED;
-					DrawString(tr, msg, TextColour::FromString, AlignmentH::Centre);
+					DrawString(tr, msg, alert, AlignmentH::Centre);
 				} else if (this->ticker_scroll < TICKER_STOP && GetStatusbarNews() != nullptr && !GetStatusbarNews()->headline.empty()) {
 					/* Draw the scrolling news text */
-					if (!DrawScrollingStatusText(*GetStatusbarNews(), ScaleGUITrad(this->ticker_scroll), tr.left, tr.right, tr.top, tr.bottom)) {
+					if (!DrawScrollingStatusText(*GetStatusbarNews(), ScaleGUITrad(this->ticker_scroll), tr.left, tr.right, tr.top, tr.bottom, dark ? text : ExtendedTextColour{TextColour::LightBlue})) {
 						InvalidateWindowData(WindowClass::Statusbar, 0, SBI_NEWS_DELETED);
 						if (Company::IsValidID(_local_company)) {
 							/* This is the default text */
-							DrawString(tr, GetString(STR_STATUSBAR_COMPANY_NAME, _local_company), TextColour::FromString, AlignmentH::Centre);
+							DrawString(tr, GetString(STR_STATUSBAR_COMPANY_NAME, _local_company), embedded, AlignmentH::Centre);
 						}
 					}
 				} else {
 					if (Company::IsValidID(_local_company)) {
 						/* This is the default text */
-						DrawString(tr, GetString(STR_STATUSBAR_COMPANY_NAME, _local_company), TextColour::FromString, AlignmentH::Centre);
+						DrawString(tr, GetString(STR_STATUSBAR_COMPANY_NAME, _local_company), embedded, AlignmentH::Centre);
 					}
 				}
 

@@ -392,7 +392,7 @@ struct DropdownWindow : Window {
 	{
 		if (widget != WID_DM_ITEMS) return;
 
-		Colours colour = this->GetWidget<NWidgetCore>(widget)->colour;
+		DropDownItemStyle style{this->GetWidget<NWidgetCore>(widget)->colour, UITheme::AppliesTo(*this)};
 
 		Rect ir = r.Shrink(WidgetDimensions::scaled.dropdownlist);
 		if (ir.Height() == 0) return;
@@ -418,9 +418,9 @@ struct DropdownWindow : Window {
 				Rect full = ir.Translate(0, y).WithHeight(item_height);
 
 				bool selected = (this->selected_result == item->result) && item->Selectable() && this->selected_click_result < 0;
-				if (selected) GfxFillRect(full, PC_BLACK);
+				if (selected) GfxFillRect(full, style.dark ? UITheme::Selection : PC_BLACK);
 
-				item->Draw(full, full.Shrink(WidgetDimensions::scaled.dropdowntext, RectPadding::zero), selected, selected ? this->selected_click_result : -1, colour);
+				item->Draw(full, full.Shrink(WidgetDimensions::scaled.dropdowntext, RectPadding::zero), selected, selected ? this->selected_click_result : -1, style);
 			}
 			y += item_height;
 		}

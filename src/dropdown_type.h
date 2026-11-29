@@ -17,6 +17,13 @@
 #include "gfx_type.h"
 #include "palette_func.h"
 #include "window_gui.h"
+#include "ui_theme.h"
+
+/** Appearance inherited from the window that opened the dropdown. */
+struct DropDownItemStyle {
+	Colours colour;
+	bool dark;
+};
 
 /**
  * Base list item class from which others are derived.
@@ -72,20 +79,22 @@ public:
 	 * @param r The bounds to draw the item in.
 	 * @param sel Whether the item is elected or not.
 	 * @param click_result When selected, the previously set 'click_result' otherwise -1.
-	 * @param bg_colour The background color for the item.
+	 * @param style Appearance of the menu.
 	 */
-	virtual void Draw(const Rect &full, [[maybe_unused]] const Rect &r, [[maybe_unused]] bool sel, [[maybe_unused]] int click_result, Colours bg_colour) const
+	virtual void Draw(const Rect &full, [[maybe_unused]] const Rect &r, [[maybe_unused]] bool sel, [[maybe_unused]] int click_result, DropDownItemStyle style) const
 	{
-		if (this->masked) GfxFillRect(full, GetColourGradient(bg_colour, Shade::Light), FillRectMode::Checker);
+		if (this->masked && !style.dark) GfxFillRect(full, GetColourGradient(style.colour, Shade::Light), FillRectMode::Checker);
 	}
 
 	/**
 	 * Get the colour of the text.
 	 * @param sel Whether the item is selected or not.
+	 * @param style Appearance of the menu.
 	 * @return The text colour.
 	 */
-	ExtendedTextColour GetColour(bool sel) const
+	ExtendedTextColour GetColour(bool sel, DropDownItemStyle style) const
 	{
+		if (style.dark) return UITheme::Text(this->masked || this->shaded ? UITheme::Muted : UITheme::Foreground);
 		if (this->shaded) return ExtendedTextColour{sel ? TextColour::Silver : TextColour::Grey, ExtendedTextColourFlag::NoShade};
 		return sel ? TextColour::White : TextColour::Black;
 	}

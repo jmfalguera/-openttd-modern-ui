@@ -2048,6 +2048,10 @@ STR_CONFIG_SETTING_EXTRA_TREE_PLACEMENT_SPREAD_RAINFOREST       :Crecer, pero s�
 STR_CONFIG_SETTING_EXTRA_TREE_PLACEMENT_SPREAD_ALL              :Crecer y extender en cualquier parte
 STR_CONFIG_SETTING_EXTRA_TREE_PLACEMENT_NO_GROWTH_NO_SPREAD     :No crecer y no extender {RED}(inutiliza los aserraderos)
 
+STR_CONFIG_SETTING_INTERFACE_THEME                              :Tema de interfaz: {STRING}
+STR_CONFIG_SETTING_INTERFACE_THEME_HELPTEXT                     :Apariencia de la barra de herramientas, la barra de estado y sus menús
+STR_CONFIG_SETTING_INTERFACE_THEME_CLASSIC                      :Clásico
+STR_CONFIG_SETTING_INTERFACE_THEME_DARK                         :Oscuro
 STR_CONFIG_SETTING_TOOLBAR_POS                                  :Posición de la barra de herramientas principal: {STRING}
 STR_CONFIG_SETTING_TOOLBAR_POS_HELPTEXT                         :Posicionamiento horizontal de la barra de herramientas principal en la parte superior de la pantalla
 STR_CONFIG_SETTING_STATUSBAR_POS                                :Posición de la barra de estado: {STRING}

@@ -20,6 +20,7 @@
 #include "core/geometry_func.hpp"
 #include "settings_type.h"
 #include "querystring_gui.h"
+#include "ui_theme.h"
 
 #include "table/sprites.h"
 #include "table/strings.h"
@@ -28,6 +29,14 @@
 #include "safeguards.h"
 
 WidgetDimensions WidgetDimensions::scaled = {};
+
+bool UITheme::AppliesTo(const Window &w)
+{
+	if (_settings_client.gui.interface_theme != 1) return false;
+
+	const Window *owner = w.window_class == WindowClass::DropdownMenu ? w.parent : &w;
+	return owner != nullptr && (owner->window_class == WindowClass::MainToolbar || owner->window_class == WindowClass::Statusbar);
+}
 
 static std::string GetStringForWidget(const Window *w, const NWidgetCore *nwid, bool secondary = false)
 {
@@ -366,14 +375,31 @@ void DrawSpriteIgnorePadding(SpriteID img, PaletteID pal, const Rect &r, Alignme
  * @param clicked Button is clicked.
  * @param img     Sprite to draw.
  * @param align   Alignment of the sprite.
+ * @param dark    Whether to use the dark theme.
+ * @param disabled Whether to mute the icon background.
  */
-static inline void DrawImageButtons(const Rect &r, WidgetType type, Colours colour, bool clicked, SpriteID img, Alignment align)
+static inline void DrawImageButtons(const Rect &r, WidgetType type, Colours colour, bool clicked, SpriteID img, Alignment align, bool dark = false, bool disabled = false)
 {
 	assert(img != 0);
-	DrawFrameRect(r, colour, clicked ? FrameFlag::Lowered : FrameFlags{});
+	if (dark) {
+		UITheme::DrawSurface(r, clicked ? UITheme::Selection : UITheme::Control, clicked ? UITheme::Muted : UITheme::Border);
+	} else {
+		DrawFrameRect(r, colour, clicked ? FrameFlag::Lowered : FrameFlags{});
+	}
 
 	if ((type & WWT_MASK) == WWT_IMGBTN_2 && clicked) img++; // Show different image when clicked for #WWT_IMGBTN_2.
-	DrawSpriteIgnorePadding(img, PAL_NONE, r, align);
+	if (dark) {
+		Point offset;
+		Dimension d = GetSpriteSize(img, &offset);
+		d.width -= offset.x;
+		d.height -= offset.y;
+		Point p = GetAlignedPosition(r, d, align);
+		Rect plate{p.x, p.y, p.x + static_cast<int>(d.width) - 1, p.y + static_cast<int>(d.height) - 1};
+		GfxFillRect(plate, disabled ? UITheme::IconDisabled : UITheme::IconBackground);
+		DrawSprite(img, PAL_NONE, p.x - offset.x, p.y - offset.y);
+	} else {
+		DrawSpriteIgnorePadding(img, PAL_NONE, r, align);
+	}
 }
 
 /**
@@ -523,14 +549,22 @@ static inline void DrawMatrix(const Rect &r, Colours colour, bool clicked, uint3
  * @param bar_dragged  Bar is dragged.
  * @param down_clicked Down-arrow is clicked.
  * @param scrollbar    Scrollbar size, offset, and capacity information.
+ * @param dark         Whether to use the dark theme.
  */
-static inline void DrawVerticalScrollbar(const Rect &r, Colours colour, bool up_clicked, bool bar_dragged, bool down_clicked, const Scrollbar *scrollbar)
+static inline void DrawVerticalScrollbar(const Rect &r, Colours colour, bool up_clicked, bool bar_dragged, bool down_clicked, const Scrollbar *scrollbar, bool dark)
 {
 	int height = NWidgetScrollbar::GetVerticalDimension().height;
 
 	/* draw up/down buttons */
-	DrawImageButtons(r.WithHeight(height, false),  NWID_VSCROLLBAR, colour, up_clicked,   SPR_ARROW_UP,   {AlignmentH::Centre, AlignmentV::Middle});
-	DrawImageButtons(r.WithHeight(height, true),   NWID_VSCROLLBAR, colour, down_clicked, SPR_ARROW_DOWN, {AlignmentH::Centre, AlignmentV::Middle});
+	DrawImageButtons(r.WithHeight(height, false),  NWID_VSCROLLBAR, colour, up_clicked,   SPR_ARROW_UP,   {AlignmentH::Centre, AlignmentV::Middle}, dark);
+	DrawImageButtons(r.WithHeight(height, true),   NWID_VSCROLLBAR, colour, down_clicked, SPR_ARROW_DOWN, {AlignmentH::Centre, AlignmentV::Middle}, dark);
+
+	if (dark) {
+		GfxFillRect(r.Shrink(0, height), UITheme::Background);
+		auto [top, bottom] = HandleScrollbarHittest(scrollbar, r.top, r.bottom, false);
+		UITheme::DrawSurface(r.WithY(top, bottom), UITheme::Border, bar_dragged ? UITheme::Muted : UITheme::Selection);
+		return;
+	}
 
 	PixelColour c1 = GetColourGradient(colour, Shade::Dark);
 	PixelColour c2 = GetColourGradient(colour, Shade::Lightest);
@@ -2359,7 +2393,11 @@ void NWidgetBackground::Draw(const Window *w)
 
 	switch (this->type) {
 		case WWT_PANEL:
-			DrawFrameRect(r, this->colour, this->IsLowered() ? FrameFlag::Lowered : FrameFlags{});
+			if (UITheme::AppliesTo(*w)) {
+				UITheme::DrawSurface(r, this->IsLowered() ? UITheme::Selection : UITheme::Background);
+			} else {
+				DrawFrameRect(r, this->colour, this->IsLowered() ? FrameFlag::Lowered : FrameFlags{});
+			}
 			break;
 
 		case WWT_FRAME:
@@ -2648,7 +2686,7 @@ void NWidgetScrollbar::Draw(const Window *w)
 	if (this->type == NWID_HSCROLLBAR) {
 		DrawHorizontalScrollbar(r, this->colour, up_lowered, middle_lowered, down_lowered, this);
 	} else {
-		DrawVerticalScrollbar(r, this->colour, up_lowered, middle_lowered, down_lowered, this);
+		DrawVerticalScrollbar(r, this->colour, up_lowered, middle_lowered, down_lowered, this, UITheme::AppliesTo(*w));
 	}
 
 	if (this->IsDisabled()) {
@@ -3028,6 +3066,7 @@ void NWidgetLeaf::Draw(const Window *w)
 	Rect r = this->GetCurrentRect();
 
 	bool clicked = this->IsLowered();
+	const bool dark = UITheme::AppliesTo(*w);
 	switch (this->type) {
 		case WWT_EMPTY:
 			/* WWT_EMPTY used as a spacer indicates a potential design issue. */
@@ -3037,7 +3076,11 @@ void NWidgetLeaf::Draw(const Window *w)
 			break;
 
 		case WWT_PUSHBTN:
-			DrawFrameRect(r, this->colour, clicked ? FrameFlag::Lowered : FrameFlags{});
+			if (dark) {
+				UITheme::DrawSurface(r, clicked ? UITheme::Selection : UITheme::Control);
+			} else {
+				DrawFrameRect(r, this->colour, clicked ? FrameFlag::Lowered : FrameFlags{});
+			}
 			break;
 
 		case WWT_BOOLBTN: {
@@ -3051,7 +3094,7 @@ void NWidgetLeaf::Draw(const Window *w)
 		case WWT_IMGBTN:
 		case WWT_PUSHIMGBTN:
 		case WWT_IMGBTN_2:
-			DrawImageButtons(r, this->type, this->colour, clicked, this->widget_data.sprite, this->align);
+			DrawImageButtons(r, this->type, this->colour, clicked, this->widget_data.sprite, this->align, dark, this->IsDisabled());
 			break;
 
 		case WWT_TEXTBTN:
@@ -3140,7 +3183,8 @@ void NWidgetLeaf::Draw(const Window *w)
 	}
 	if (this->index >= 0) w->DrawWidget(r, this->index);
 
-	if (this->IsDisabled() && this->type != WWT_BOOLBTN) {
+	bool themed_image = dark && (this->type == WWT_IMGBTN || this->type == WWT_PUSHIMGBTN || this->type == WWT_IMGBTN_2);
+	if (this->IsDisabled() && this->type != WWT_BOOLBTN && !themed_image) {
 		/* WWT_BOOLBTN is excluded as it draws its own disabled state. */
 		GfxFillRect(r.Shrink(WidgetDimensions::scaled.bevel), GetColourGradient(this->colour, Shade::Darker), FillRectMode::Checker);
 	}

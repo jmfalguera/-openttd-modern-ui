@@ -8,6 +8,7 @@
 /** @file toolbar_gui.cpp Code related to the (main) toolbar. */
 
 #include "stdafx.h"
+#include "ui_theme.h"
 #include "core/geometry_func.hpp"
 #include "gui.h"
 #include "spritecache.h"
@@ -1499,10 +1500,13 @@ public:
 
 	void Draw(const Window *w) override
 	{
-		/* Draw brown-red toolbar bg. */
 		const Rect r = this->GetCurrentRect();
-		GfxFillRect(r, PC_VERY_DARK_RED);
-		GfxFillRect(r, PC_DARK_RED, FillRectMode::Checker);
+		if (UITheme::AppliesTo(*w)) {
+			GfxFillRect(r, UITheme::Background);
+		} else {
+			GfxFillRect(r, PC_VERY_DARK_RED);
+			GfxFillRect(r, PC_DARK_RED, FillRectMode::Checker);
+		}
 
 		this->NWidgetContainer::Draw(w);
 	}
@@ -2400,12 +2404,13 @@ struct ScenarioEditorToolbarWindow : Window {
 	{
 		switch (widget) {
 			case WID_TE_SPACER: {
+				auto text_colour = UITheme::AppliesTo(*this) ? UITheme::Text() : ExtendedTextColour{TextColour::FromString};
 				int height = r.Height();
 				if (height > 2 * GetCharacterHeight(FontSize::Normal)) {
-					DrawString(r.left, r.right, height / 2 - GetCharacterHeight(FontSize::Normal), STR_SCENEDIT_TOOLBAR_OPENTTD, TextColour::FromString, AlignmentH::Centre);
-					DrawString(r.left, r.right, height / 2, STR_SCENEDIT_TOOLBAR_SCENARIO_EDITOR, TextColour::FromString, AlignmentH::Centre);
+					DrawString(r.left, r.right, height / 2 - GetCharacterHeight(FontSize::Normal), STR_SCENEDIT_TOOLBAR_OPENTTD, text_colour, AlignmentH::Centre);
+					DrawString(r.left, r.right, height / 2, STR_SCENEDIT_TOOLBAR_SCENARIO_EDITOR, text_colour, AlignmentH::Centre);
 				} else {
-					DrawString(r.left, r.right, (height - GetCharacterHeight(FontSize::Normal)) / 2, STR_SCENEDIT_TOOLBAR_SCENARIO_EDITOR, TextColour::FromString, AlignmentH::Centre);
+					DrawString(r.left, r.right, (height - GetCharacterHeight(FontSize::Normal)) / 2, STR_SCENEDIT_TOOLBAR_SCENARIO_EDITOR, text_colour, AlignmentH::Centre);
 				}
 				break;
 			}

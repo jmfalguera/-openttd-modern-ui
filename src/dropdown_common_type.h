@@ -36,12 +36,17 @@ public:
 	bool Selectable() const override { return false; }
 	uint Height() const override { return std::max<uint>(GetCharacterHeight(TFs), this->TBase::Height()); }
 
-	void Draw(const Rect &full, const Rect &, bool, int, Colours bg_colour) const override
+	void Draw(const Rect &full, const Rect &, bool, int, DropDownItemStyle style) const override
 	{
-		PixelColour c1 = GetColourGradient(bg_colour, Shade::Dark);
-		PixelColour c2 = GetColourGradient(bg_colour, Shade::Lightest);
-
 		int mid = CentreBounds(full.top, full.bottom, 0);
+		if (style.dark) {
+			GfxFillRect(full.WithY(mid, mid), UITheme::Border);
+			return;
+		}
+
+		PixelColour c1 = GetColourGradient(style.colour, Shade::Dark);
+		PixelColour c2 = GetColourGradient(style.colour, Shade::Lightest);
+
 		GfxFillRect(full.WithY(mid - WidgetDimensions::scaled.bevel.bottom, mid - 1), c1);
 		GfxFillRect(full.WithY(mid, mid + WidgetDimensions::scaled.bevel.top - 1), c2);
 	}
@@ -90,11 +95,11 @@ public:
 		return this->TBase::OnClick(r.Indent(this->dim.width, rtl), pt);
 	}
 
-	void Draw(const Rect &full, const Rect &r, bool sel, int click_result, Colours bg_colour) const override
+	void Draw(const Rect &full, const Rect &r, bool sel, int click_result, DropDownItemStyle style) const override
 	{
 		bool rtl = TEnd ^ (_current_text_dir == TD_RTL);
-		DrawStringMultiLine(r.WithWidth(this->dim.width, rtl), this->string, this->GetColour(sel), {AlignmentH::Centre, AlignmentV::Middle}, false, TFs);
-		this->TBase::Draw(full, r.Indent(this->dim.width, rtl), sel, click_result, bg_colour);
+		DrawStringMultiLine(r.WithWidth(this->dim.width, rtl), this->string, this->GetColour(sel, style), {AlignmentH::Centre, AlignmentV::Middle}, false, TFs);
+		this->TBase::Draw(full, r.Indent(this->dim.width, rtl), sel, click_result, style);
 	}
 
 	/**
@@ -146,12 +151,13 @@ public:
 		return this->TBase::OnClick(r.Indent(this->dbounds.width + WidgetDimensions::scaled.hsep_normal, rtl), pt);
 	}
 
-	void Draw(const Rect &full, const Rect &r, bool sel, int click_result, Colours bg_colour) const override
+	void Draw(const Rect &full, const Rect &r, bool sel, int click_result, DropDownItemStyle style) const override
 	{
 		bool rtl = TEnd ^ (_current_text_dir == TD_RTL);
 		Rect ir = r.WithWidth(this->dbounds.width, rtl);
+		if (style.dark) GfxFillRect(ir, this->masked || this->shaded ? UITheme::IconDisabled : UITheme::IconBackground);
 		DrawSprite(this->sprite, this->palette, CentreBounds(ir.left, ir.right, this->dsprite.width), CentreBounds(r.top, r.bottom, this->dsprite.height));
-		this->TBase::Draw(full, r.Indent(this->dbounds.width + WidgetDimensions::scaled.hsep_normal, rtl), sel, click_result, bg_colour);
+		this->TBase::Draw(full, r.Indent(this->dbounds.width + WidgetDimensions::scaled.hsep_normal, rtl), sel, click_result, style);
 	}
 };
 
@@ -181,13 +187,13 @@ public:
 		return this->TBase::OnClick(r.Indent(this->dim.width + WidgetDimensions::scaled.hsep_wide, rtl), pt);
 	}
 
-	void Draw(const Rect &full, const Rect &r, bool sel, int click_result, Colours bg_colour) const override
+	void Draw(const Rect &full, const Rect &r, bool sel, int click_result, DropDownItemStyle style) const override
 	{
 		bool rtl = TEnd ^ (_current_text_dir == TD_RTL);
 		if (this->checked) {
-			DrawStringMultiLine(r.WithWidth(this->dim.width, rtl), STR_JUST_CHECKMARK, this->GetColour(sel), {AlignmentH::Centre, AlignmentV::Middle}, false, TFs);
+			DrawStringMultiLine(r.WithWidth(this->dim.width, rtl), STR_JUST_CHECKMARK, this->GetColour(sel, style), {AlignmentH::Centre, AlignmentV::Middle}, false, TFs);
 		}
-		this->TBase::Draw(full, r.Indent(this->dim.width + WidgetDimensions::scaled.hsep_wide, rtl), sel, click_result, bg_colour);
+		this->TBase::Draw(full, r.Indent(this->dim.width + WidgetDimensions::scaled.hsep_wide, rtl), sel, click_result, style);
 	}
 };
 
@@ -229,7 +235,7 @@ public:
 		return this->TBase::OnClick(r.Indent(w + WidgetDimensions::scaled.hsep_wide, rtl), pt);
 	}
 
-	void Draw(const Rect &full, const Rect &r, bool sel, int click_result, Colours bg_colour) const override
+	void Draw(const Rect &full, const Rect &r, bool sel, int click_result, DropDownItemStyle style) const override
 	{
 		bool rtl = TEnd ^ (_current_text_dir == TD_RTL);
 		int w = SETTING_BUTTON_WIDTH;
@@ -237,7 +243,7 @@ public:
 		Rect br = r.WithWidth(w, rtl).CentreToHeight(SETTING_BUTTON_HEIGHT);
 		DrawBoolButton(br.left, br.top, this->button_colour, this->background_colour, this->on, true);
 
-		this->TBase::Draw(full, r.Indent(w + WidgetDimensions::scaled.hsep_wide, rtl), sel, click_result, bg_colour);
+		this->TBase::Draw(full, r.Indent(w + WidgetDimensions::scaled.hsep_wide, rtl), sel, click_result, style);
 	}
 };
 
@@ -261,10 +267,10 @@ public:
 		return this->TBase::OnClick(r.Indent(this->indent * WidgetDimensions::scaled.hsep_indent, rtl), pt);
 	}
 
-	void Draw(const Rect &full, const Rect &r, bool sel, int click_result, Colours bg_colour) const override
+	void Draw(const Rect &full, const Rect &r, bool sel, int click_result, DropDownItemStyle style) const override
 	{
 		bool rtl = TEnd ^ (_current_text_dir == TD_RTL);
-		this->TBase::Draw(full, r.Indent(this->indent * WidgetDimensions::scaled.hsep_indent, rtl), sel, click_result, bg_colour);
+		this->TBase::Draw(full, r.Indent(this->indent * WidgetDimensions::scaled.hsep_indent, rtl), sel, click_result, style);
 	}
 };
 
@@ -287,10 +293,10 @@ public:
 		return this->TBase::OnClick(r.Indent(WidgetDimensions::scaled.hsep_wide, rtl), pt);
 	}
 
-	void Draw(const Rect &full, const Rect &r, bool sel, int click_result, Colours bg_colour) const override
+	void Draw(const Rect &full, const Rect &r, bool sel, int click_result, DropDownItemStyle style) const override
 	{
 		bool rtl = TEnd ^ (_current_text_dir == TD_RTL);
-		this->TBase::Draw(full, r.Indent(WidgetDimensions::scaled.hsep_wide, rtl), sel, click_result, bg_colour);
+		this->TBase::Draw(full, r.Indent(WidgetDimensions::scaled.hsep_wide, rtl), sel, click_result, style);
 	}
 };
 

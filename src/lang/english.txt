@@ -2090,6 +2090,10 @@ STR_CONFIG_SETTING_EXTRA_TREE_PLACEMENT_SPREAD_RAINFOREST       :Grow but only s
 STR_CONFIG_SETTING_EXTRA_TREE_PLACEMENT_SPREAD_ALL              :Grow and spread everywhere
 STR_CONFIG_SETTING_EXTRA_TREE_PLACEMENT_NO_GROWTH_NO_SPREAD     :Don't grow, don't spread {RED}(breaks lumber mill)
 
+STR_CONFIG_SETTING_INTERFACE_THEME                              :Interface theme: {STRING2}
+STR_CONFIG_SETTING_INTERFACE_THEME_HELPTEXT                     :Appearance of the main toolbar, status bar and their menus
+STR_CONFIG_SETTING_INTERFACE_THEME_CLASSIC                      :Classic
+STR_CONFIG_SETTING_INTERFACE_THEME_DARK                         :Dark
 STR_CONFIG_SETTING_TOOLBAR_POS                                  :Position of main toolbar: {STRING2}
 STR_CONFIG_SETTING_TOOLBAR_POS_HELPTEXT                         :Horizontal position of the main toolbar at the top of the screen
 STR_CONFIG_SETTING_STATUSBAR_POS                                :Position of status bar: {STRING2}

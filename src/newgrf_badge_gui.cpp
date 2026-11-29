@@ -248,14 +248,16 @@ public:
 		}
 	}
 
-	void Draw(const Rect &full, const Rect &r, bool sel, int click_result, Colours bg_colour) const override
+	void Draw(const Rect &full, const Rect &r, bool sel, int click_result, DropDownItemStyle style) const override
 	{
 		if (this->dim.width == 0) {
-			this->TBase::Draw(full, r, sel, click_result, bg_colour);
+			this->TBase::Draw(full, r, sel, click_result, style);
 		} else {
 			bool rtl = TEnd ^ (_current_text_dir == TD_RTL);
-			DrawBadgeColumn(r.WithWidth(this->dim.width, rtl), 0, *this->gui_classes, this->badges, this->feature, this->introduction_date, PAL_NONE);
-			this->TBase::Draw(full, r.Indent(this->dim.width + WidgetDimensions::scaled.hsep_normal, rtl), sel, click_result, bg_colour);
+			Rect badges_rect = r.WithWidth(this->dim.width, rtl);
+			if (style.dark) GfxFillRect(badges_rect, this->masked || this->shaded ? UITheme::IconDisabled : UITheme::IconBackground);
+			DrawBadgeColumn(badges_rect, 0, *this->gui_classes, this->badges, this->feature, this->introduction_date, PAL_NONE);
+			this->TBase::Draw(full, r.Indent(this->dim.width + WidgetDimensions::scaled.hsep_normal, rtl), sel, click_result, style);
 		}
 	}
 
@@ -321,7 +323,7 @@ public:
 		return this->TBase::OnClick(r.Indent(w + WidgetDimensions::scaled.hsep_wide, TEnd ^ rtl), pt);
 	}
 
-	void Draw(const Rect &full, const Rect &r, bool sel, int click_result, Colours bg_colour) const override
+	void Draw(const Rect &full, const Rect &r, bool sel, int click_result, DropDownItemStyle style) const override
 	{
 		bool rtl = (_current_text_dir == TD_RTL);
 		int w = SETTING_BUTTON_WIDTH;
@@ -335,7 +337,7 @@ public:
 		Rect br = r.WithWidth(w, TEnd ^ rtl).CentreToHeight(SETTING_BUTTON_HEIGHT);
 		DrawUpDownButtons(br.left, br.top, this->button_colour, state, this->click_up != 0, this->click_down != 0);
 
-		this->TBase::Draw(full, r.Indent(w + WidgetDimensions::scaled.hsep_wide, TEnd ^ rtl), sel, click_result, bg_colour);
+		this->TBase::Draw(full, r.Indent(w + WidgetDimensions::scaled.hsep_wide, TEnd ^ rtl), sel, click_result, style);
 	}
 
 private:

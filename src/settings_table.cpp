@@ -144,6 +144,14 @@ static std::pair<StringParameter, StringParameter> ServiceIntervalSettingsValueT
 	return {str, value};
 }
 
+/** Redraw the pilot surfaces when the client changes its theme. */
+static void RedrawInterfaceTheme(int32_t)
+{
+	SetWindowClassesDirty(WindowClass::MainToolbar);
+	SetWindowClassesDirty(WindowClass::Statusbar);
+	SetWindowClassesDirty(WindowClass::DropdownMenu);
+}
+
 /** Reposition the main toolbar as the setting changed. */
 static void v_PositionMainToolbar(int32_t)
 {
