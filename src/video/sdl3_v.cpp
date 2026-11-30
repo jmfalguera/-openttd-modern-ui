@@ -8,6 +8,7 @@
 /** @file sdl3_v.cpp Implementation of the SDL3 video driver. */
 
 #include "../stdafx.h"
+#include "../modern_ui_gui.h"
 #include "../openttd.h"
 #include "../gfx_func.h"
 #include "../blitter/factory.hpp"
@@ -555,6 +556,7 @@ bool VideoDriver_SDL_Base::PollEvent()
 				char32_t character;
 
 				uint keycode = ConvertSdlKeyIntoMy(&ev.key, &character);
+				if (UseModernUILayout() && keycode == WKC_ESC && ev.key.repeat) break;
 				/* Only handle non-text keys here. Text is handled in
 				 * SDL_EVENT_TEXT_INPUT below. */
 				if (!this->edit_box_focused ||

@@ -625,6 +625,16 @@ void ShowDropDownList(Window *w, DropDownList &&list, int selected, WidgetID but
 	ShowDropDownListAt(w, std::move(list), selected, button, wi_rect, wi_colour, options, persistent_filter_text);
 }
 
+/** Close a menu through its cancel path, including menus configured for instant selection. */
+bool CancelOpenDropdown()
+{
+	auto *menu = static_cast<DropdownWindow *>(FindWindowById(WindowClass::DropdownMenu, 0));
+	if (menu == nullptr) return false;
+	menu->options.Reset(DropDownOption::InstantClose);
+	menu->Close();
+	return true;
+}
+
 /**
  * Show a dropdown menu window near a widget of the parent window.
  * The result code of the items is their index in the \a strings list.

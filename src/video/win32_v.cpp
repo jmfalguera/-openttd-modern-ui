@@ -8,6 +8,7 @@
 /** @file win32_v.cpp Implementation of the Windows (GDI) video driver. */
 
 #include "../stdafx.h"
+#include "../modern_ui_gui.h"
 #include "../openttd.h"
 #include "../error_func.h"
 #include "../gfx_func.h"
@@ -726,6 +727,7 @@ LRESULT CALLBACK WndProcGdi(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 			 * clear the keycode so a previous WM_KEYDOWN doesn't become 'stuck'. */
 			uint cur_keycode = keycode;
 			keycode = 0;
+			if (UseModernUILayout() && charcode == 27 && HasBit(lParam, 30)) return 0;
 
 			return HandleCharMsg(cur_keycode, charcode);
 		}
@@ -734,6 +736,7 @@ LRESULT CALLBACK WndProcGdi(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 			/* No matter the keyboard layout, we will map the '~' to the console. */
 			uint scancode = GB(lParam, 16, 8);
 			keycode = scancode == 41 ? (uint)WKC_BACKQUOTE : MapWindowsKey(wParam);
+			if (UseModernUILayout() && keycode == WKC_ESC && HasBit(lParam, 30)) return 0;
 
 			uint charcode = MapVirtualKey(wParam, MAPVK_VK_TO_CHAR);
 

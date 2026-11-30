@@ -10,6 +10,8 @@
 #ifndef DROPDOWN_FUNC_H
 #define DROPDOWN_FUNC_H
 
+bool CancelOpenDropdown();
+
 #include "core/enum_type.hpp"
 #include "dropdown_type.h"
 #include "window_gui.h"

@@ -9,6 +9,7 @@
 
 #include "stdafx.h"
 #include "modern_ui_gui.h"
+#include "dropdown_func.h"
 #include "company_func.h"
 #include "gfx_func.h"
 #include "console_func.h"
@@ -2722,6 +2723,75 @@ void HandleToolbarHotkey(int hotkey)
 	}
 }
 
+/** Keep the parent active when its modal child or menu is dismissed. */
+static void RestoreEscapeFocus(Window *parent)
+{
+	if (_focused_window != nullptr || parent == nullptr) return;
+	for (Window *w : Window::IterateFromFront()) {
+		if (w != parent) continue;
+		if (!w->window_desc.flags.Test(WindowDefaultFlag::NoFocus)) SetFocusedWindow(w);
+		return;
+	}
+}
+
+/** Handle one Escape operation for the modern layout before normal hotkey dispatch. */
+static void HandleModernEscape(char32_t key)
+{
+	if (HasModalProgress()) return;
+
+	/* The on-screen keyboard may belong to the edit box inside a dropdown. */
+	if (_focused_window != nullptr && _focused_window->window_class == WindowClass::OnScreenKeyboard && EditBoxInGlobalFocus()) {
+		Window *parent = _focused_window->parent;
+		if (_focused_window->HandleEditBoxKey(_focused_window->nested_focus->GetIndex(), key, WKC_ESC) == EventState::Handled) {
+			RestoreEscapeFocus(parent);
+			return;
+		}
+	}
+
+	for (Window *w : Window::IterateFromFront()) {
+		Window *parent = w->parent;
+		if (w->window_class == WindowClass::DropdownMenu) {
+			CancelOpenDropdown();
+			RestoreEscapeFocus(parent);
+			return;
+		}
+		if (w->window_desc.flags.Test(WindowDefaultFlag::Modal) ||
+				w->window_class == WindowClass::QueryString ||
+				w->window_class == WindowClass::SaveLoad ||
+				w->window_class == WindowClass::OnScreenKeyboard) {
+			/* A dialog's explicit cancel handler takes priority over a generic edit-box action. */
+			if (w->OnKeyPress(key, WKC_ESC) == EventState::Handled ||
+					(w == _focused_window && EditBoxInGlobalFocus() &&
+							w->HandleEditBoxKey(w->nested_focus->GetIndex(), key, WKC_ESC) == EventState::Handled)) {
+				RestoreEscapeFocus(parent);
+				return;
+			}
+			if (!w->window_desc.flags.Test(WindowDefaultFlag::NoClose)) w->Close();
+			RestoreEscapeFocus(parent);
+			return;
+		}
+	}
+
+	if (_thd.place_mode != HT_NONE) {
+		ResetObjectToPlace();
+		return;
+	}
+
+	Window *w = _focused_window;
+	if (w != nullptr) {
+		if (w->window_class != WindowClass::Console && EditBoxInGlobalFocus() &&
+				w->HandleEditBoxKey(w->nested_focus->GetIndex(), key, WKC_ESC) == EventState::Handled) return;
+		if (w->OnKeyPress(key, WKC_ESC) == EventState::Handled) return;
+		if (w->window_class != WindowClass::MainWindow && !w->window_desc.flags.Test(WindowDefaultFlag::NoClose)) {
+			Window *parent = w->parent;
+			w->Close();
+			RestoreEscapeFocus(parent);
+			return;
+		}
+	}
+	if (IsModernContextOpen()) ToggleModernContext();
+}
+
 /**
  * Handle keyboard input.
  * @param keycode Virtual keycode of the key.
@@ -2746,6 +2816,10 @@ void HandleKeypress(uint keycode, char32_t key)
 	 * If both key and keycode is zero, we don't bother to process the event.
 	 */
 	if (key == 0 && keycode == 0) return;
+	if (UseModernUILayout() && keycode == WKC_ESC) {
+		HandleModernEscape(key);
+		return;
+	}
 
 	/* Check if the focused window has a focused editbox */
 	if (EditBoxInGlobalFocus()) {
