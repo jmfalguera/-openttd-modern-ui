@@ -10,6 +10,7 @@
 /** @file modern_ui_gui.cpp Navigation and work area for the modern layout. */
 
 #include "stdafx.h"
+#include "modern_ui_icons.h"
 #include "modern_ui_gui.h"
 #include "ui_theme.h"
 #include "settings_type.h"
@@ -78,8 +79,9 @@ public:
 				GfxFillRect(row.WithWidth(ScaleGUITrad(2), false), UITheme::Positive);
 			}
 			const Rect icon = row.WithWidth(icon_width, false).Shrink(ScaleGUITrad(3), 2);
-			GfxFillRect(icon, disabled ? UITheme::Border : UITheme::IconBackground);
-			DrawSpriteIgnorePadding(areas[i].icon, PAL_NONE, icon, {AlignmentH::Centre, AlignmentV::Middle});
+			if (!DrawModernUIIcon(icon, areas[i].icon, disabled ? UITheme::Muted : UITheme::Foreground)) {
+				DrawSpriteIgnorePadding(areas[i].icon, PAL_NONE, icon, {AlignmentH::Centre, AlignmentV::Middle});
+			}
 			if (r.Width() > icon_width * 2) {
 				const Rect text = row.Indent(icon_width, false).CentreToHeight(GetCharacterHeight(FontSize::Normal));
 				DrawString(text, areas[i].name, UITheme::Text(disabled ? UITheme::IconDisabled : UITheme::Foreground), AlignmentH::ForceLeft);

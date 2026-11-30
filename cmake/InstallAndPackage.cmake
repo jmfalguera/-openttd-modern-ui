@@ -56,8 +56,13 @@ install(FILES
         DESTINATION ${DOCS_DESTINATION_DIR}
         COMPONENT docs)
 
+install(DIRECTORY "${CMAKE_SOURCE_DIR}/docs/licenses/"
+        DESTINATION "${DOCS_DESTINATION_DIR}/licenses"
+        COMPONENT docs)
+
 install(FILES
                 ${CMAKE_SOURCE_DIR}/docs/admin_network.md
+                ${CMAKE_SOURCE_DIR}/docs/modern-ui.md
                 ${CMAKE_SOURCE_DIR}/docs/debugging_desyncs.md
                 ${CMAKE_SOURCE_DIR}/docs/desync.md
                 ${CMAKE_SOURCE_DIR}/docs/directory_structure.md

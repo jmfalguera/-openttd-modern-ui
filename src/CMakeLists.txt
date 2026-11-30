@@ -575,6 +575,8 @@ add_files(
     tunnelbridge_map.h
     modern_ui_gui.cpp
     modern_ui_gui.h
+    modern_ui_icons.cpp
+    modern_ui_icons.h
     ui_theme.h
     vehicle.cpp
     vehicle_base.h

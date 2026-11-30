@@ -8,6 +8,7 @@
 /** @file toolbar_gui.cpp Code related to the (main) toolbar. */
 
 #include "stdafx.h"
+#include "modern_ui_icons.h"
 #include "ui_theme.h"
 #include "modern_ui_gui.h"
 #include "statusbar_gui.h"
@@ -2047,8 +2048,10 @@ static void DrawModernToolbarIcon(const Rect &r, SpriteID sprite, bool active, b
 {
 	if (active) GfxFillRect(r, UITheme::Selection);
 	const Rect icon = r.Shrink(ScaleGUITrad(2), 2);
-	GfxFillRect(icon, disabled ? UITheme::IconDisabled : UITheme::IconBackground);
-	DrawSpriteIgnorePadding(sprite, PAL_NONE, icon, {AlignmentH::Centre, AlignmentV::Middle});
+	if (!DrawModernUIIcon(icon, sprite, disabled ? UITheme::Muted : UITheme::Foreground)) {
+		GfxFillRect(icon, disabled ? UITheme::IconDisabled : UITheme::IconBackground);
+		DrawSpriteIgnorePadding(sprite, PAL_NONE, icon, {AlignmentH::Centre, AlignmentV::Middle});
+	}
 }
 
 /** Main toolbar. */
