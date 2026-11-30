@@ -8,6 +8,7 @@
 /** @file group_gui.cpp GUI for the group window. */
 
 #include "stdafx.h"
+#include "ui_theme.h"
 #include "textbuf_gui.h"
 #include "command_func.h"
 #include "vehicle_gui.h"
@@ -341,21 +342,24 @@ private:
 	 */
 	void DrawGroupInfo(Rect r, GroupID g_id, uint16_t level_mask = 0, uint8_t indent = 0, bool protection = false, bool has_children = false) const
 	{
+		const bool dark = UITheme::AppliesTo(*this);
+		if (dark) UITheme::DrawListRow(r, g_id == this->group_over || g_id == this->vli.ToGroupID());
 		/* Highlight the group if a vehicle is dragged over it */
-		if (g_id == this->group_over) {
+		if (!dark && g_id == this->group_over) {
 			GfxFillRect(r.Shrink(WidgetDimensions::scaled.bevel), GetColourGradient(Colours::Grey, Shade::Lightest));
 		}
 
 		if (g_id == NEW_GROUP) return;
 
 		/* draw the selected group in white, else we draw it in black */
-		TextColour colour = g_id == this->vli.ToGroupID() ? TextColour::White : TextColour::Black;
+		const auto colour = dark ? UITheme::Text() :
+				ExtendedTextColour{g_id == this->vli.ToGroupID() ? TextColour::White : TextColour::Black};
 		const GroupStatistics &stats = GroupStatistics::Get(this->vli.company, g_id, this->vli.vtype);
 		bool rtl = _current_text_dir == TD_RTL;
 
 		const int offset = (rtl ? -(int)this->column_size[VGC_FOLD].width : (int)this->column_size[VGC_FOLD].width) / 2;
 		const int level_width = rtl ? -WidgetDimensions::scaled.hsep_indent : WidgetDimensions::scaled.hsep_indent;
-		const PixelColour linecolour = GetColourGradient(Colours::Orange, Shade::Normal);
+		const PixelColour linecolour = dark ? UITheme::Border : GetColourGradient(Colours::Orange, Shade::Normal);
 
 		r = r.Shrink(WidgetDimensions::scaled.framerect, RectPadding::zero);
 		if (indent > 0) {
@@ -661,19 +665,20 @@ public:
 				}
 
 				Rect tr = r.Shrink(WidgetDimensions::scaled.framerect);
+				const auto colour = UITheme::AppliesTo(*this) ? UITheme::Text() : ExtendedTextColour{TextColour::Black};
 
-				DrawString(tr, TimerGameEconomy::UsingWallclockUnits() ? STR_GROUP_PROFIT_THIS_PERIOD : STR_GROUP_PROFIT_THIS_YEAR, TextColour::Black);
-				DrawString(tr, GetString(STR_JUST_CURRENCY_LONG, this_year), TextColour::Black, AlignmentH::End);
-
-				tr.top += GetCharacterHeight(FontSize::Normal);
-				DrawString(tr, TimerGameEconomy::UsingWallclockUnits() ? STR_GROUP_PROFIT_LAST_PERIOD : STR_GROUP_PROFIT_LAST_YEAR, TextColour::Black);
-				DrawString(tr, GetString(STR_JUST_CURRENCY_LONG, last_year), TextColour::Black, AlignmentH::End);
+				DrawString(tr, TimerGameEconomy::UsingWallclockUnits() ? STR_GROUP_PROFIT_THIS_PERIOD : STR_GROUP_PROFIT_THIS_YEAR, colour);
+				DrawString(tr, GetString(STR_JUST_CURRENCY_LONG, this_year), colour, AlignmentH::End);
 
 				tr.top += GetCharacterHeight(FontSize::Normal);
-				DrawString(tr, STR_GROUP_OCCUPANCY, TextColour::Black);
+				DrawString(tr, TimerGameEconomy::UsingWallclockUnits() ? STR_GROUP_PROFIT_LAST_PERIOD : STR_GROUP_PROFIT_LAST_YEAR, colour);
+				DrawString(tr, GetString(STR_JUST_CURRENCY_LONG, last_year), colour, AlignmentH::End);
+
+				tr.top += GetCharacterHeight(FontSize::Normal);
+				DrawString(tr, STR_GROUP_OCCUPANCY, colour);
 				const size_t vehicle_count = this->vehicles.size();
 				if (vehicle_count > 0) {
-					DrawString(tr, GetString(STR_GROUP_OCCUPANCY_VALUE, occupancy / vehicle_count), TextColour::Black, AlignmentH::End);
+					DrawString(tr, GetString(STR_GROUP_OCCUPANCY_VALUE, occupancy / vehicle_count), colour, AlignmentH::End);
 				}
 
 				break;
@@ -708,7 +713,11 @@ public:
 					for (auto it = first; it != last; ++it) {
 						const Vehicle *v = it->GetSingleVehicle();
 						if (v->group_id != this->vli.ToGroupID()) {
-							GfxFillRect(mr.Shrink(WidgetDimensions::scaled.bevel), GetColourGradient(Colours::Grey, Shade::Dark), FillRectMode::Checker);
+							if (UITheme::AppliesTo(*this)) {
+								GfxFillRect(mr, UITheme::Control);
+							} else {
+								GfxFillRect(mr.Shrink(WidgetDimensions::scaled.bevel), GetColourGradient(Colours::Grey, Shade::Dark), FillRectMode::Checker);
+							}
 						}
 						mr = mr.Translate(0, this->resize.step_height);
 					}

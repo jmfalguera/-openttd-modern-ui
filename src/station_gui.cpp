@@ -8,6 +8,7 @@
 /** @file station_gui.cpp The GUI for stations. */
 
 #include "stdafx.h"
+#include "ui_theme.h"
 #include "debug.h"
 #include "gui.h"
 #include "graph_gui.h"
@@ -519,6 +520,8 @@ public:
 				bool rtl = _current_text_dir == TD_RTL;
 				Rect tr = r.Shrink(WidgetDimensions::scaled.framerect);
 				uint line_height = this->GetWidget<NWidgetBase>(widget)->resize_y;
+				const bool dark = UITheme::AppliesTo(*this);
+				const auto colour = dark ? UITheme::Text() : ExtendedTextColour{TextColour::FromString};
 				/* Spacing between station name and first rating graph. */
 				int text_spacing = WidgetDimensions::scaled.hsep_wide;
 				/* Spacing between additional rating graphs. */
@@ -528,12 +531,13 @@ public:
 				for (auto it = first; it != last; ++it) {
 					const Station *st = *it;
 					assert(st->xy != INVALID_TILE);
+					if (dark) UITheme::DrawListRow(r.WithY(tr.top, tr.top + line_height - 1));
 
 					/* Do not do the complex check HasStationInUse here, it may be even false
 					 * when the order had been removed and the station list hasn't been removed yet */
 					assert(st->owner == owner || st->owner == OWNER_NONE);
 
-					int x = DrawString(tr.left, tr.right, tr.top + (line_height - GetCharacterHeight(FontSize::Normal)) / 2, GetString(STR_STATION_LIST_STATION, st->index, st->facilities));
+					int x = DrawString(tr.left, tr.right, tr.top + (line_height - GetCharacterHeight(FontSize::Normal)) / 2, GetString(STR_STATION_LIST_STATION, st->index, st->facilities), colour);
 					x += rtl ? -text_spacing : text_spacing;
 
 					/* show cargo waiting and station ratings */
@@ -559,7 +563,7 @@ public:
 				}
 
 				if (this->vscroll->GetCount() == 0) { // company has no stations
-					DrawString(tr.left, tr.right, tr.top + (line_height - GetCharacterHeight(FontSize::Normal)) / 2, STR_STATION_LIST_NONE);
+					DrawString(tr.left, tr.right, tr.top + (line_height - GetCharacterHeight(FontSize::Normal)) / 2, STR_STATION_LIST_NONE, colour);
 					return;
 				}
 				break;

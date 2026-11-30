@@ -8,6 +8,7 @@
 /** @file industry_gui.cpp GUIs related to industries. */
 
 #include "stdafx.h"
+#include "ui_theme.h"
 #include <ranges>
 #include "error.h"
 #include "gui.h"
@@ -1699,6 +1700,8 @@ public:
 
 			case WID_ID_INDUSTRY_LIST: {
 				Rect ir = r.Shrink(WidgetDimensions::scaled.framerect);
+				const bool dark = UITheme::AppliesTo(*this);
+				const auto colour = dark ? UITheme::Text() : ExtendedTextColour{TextColour::FromString};
 
 				/* Setup a clipping rectangle... */
 				DrawPixelInfo tmp_dpi;
@@ -1712,17 +1715,18 @@ public:
 				ir = ScrollRect(ir, *this->hscroll, 1);
 
 				if (this->industries.empty()) {
-					DrawString(ir, STR_INDUSTRY_DIRECTORY_NONE);
+					DrawString(ir, STR_INDUSTRY_DIRECTORY_NONE, colour);
 					break;
 				}
 				const CargoType acf_cargo_type = this->accepted_cargo_filter_criteria;
 				auto [first, last] = this->vscroll->GetVisibleRangeIterators(this->industries);
 				for (auto it = first; it != last; ++it) {
-					ExtendedTextColour tc{TextColour::FromString};
+					if (dark) UITheme::DrawListRow(r.WithY(ir.top, ir.top + this->resize.step_height - 1));
+					ExtendedTextColour tc = colour;
 					if (acf_cargo_type != CargoFilterCriteria::CF_ANY && acf_cargo_type != CargoFilterCriteria::CF_NONE) {
 						Industry *ind = const_cast<Industry *>(*it);
 						if (IndustryTemporarilyRefusesCargo(ind, acf_cargo_type)) {
-							tc = ExtendedTextColour{TextColour::Grey, ExtendedTextColourFlag::Forced};
+							tc = dark ? UITheme::Text(UITheme::Muted) : ExtendedTextColour{TextColour::Grey, ExtendedTextColourFlag::Forced};
 						}
 					}
 					DrawString(ir, this->GetIndustryString(*it), tc);

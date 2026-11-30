@@ -8,6 +8,7 @@
 /** @file widget.cpp Handling of the default/simple widgets. */
 
 #include "stdafx.h"
+#include "modern_ui_icons.h"
 #include "modern_ui_gui.h"
 #include "core/backup_type.hpp"
 #include "company_func.h"
@@ -36,6 +37,23 @@ bool UITheme::AppliesTo(const Window &w)
 	const Window *owner = w.window_class == WindowClass::DropdownMenu ? w.parent : &w;
 	if (owner == nullptr) return false;
 	if (owner->window_class == WindowClass::ModernContext || owner->window_class == WindowClass::ModernNavigation) return true;
+	if (UseModernUILayout()) {
+		switch (owner->window_class) {
+			case WindowClass::TownDirectory:
+			case WindowClass::TownView:
+			case WindowClass::Finances:
+			case WindowClass::IndustryDirectory:
+			case WindowClass::StationList:
+			case WindowClass::TrainList:
+			case WindowClass::RoadVehicleList:
+			case WindowClass::ShipList:
+			case WindowClass::AircraftList:
+			case WindowClass::BuildToolbar:
+				return true;
+
+			default: break;
+		}
+	}
 	return (UseModernUILayout() || _settings_client.gui.interface_theme == 1) &&
 			(owner->window_class == WindowClass::MainToolbar || owner->window_class == WindowClass::Statusbar);
 }
@@ -384,13 +402,14 @@ static inline void DrawImageButtons(const Rect &r, WidgetType type, Colours colo
 {
 	assert(img != 0);
 	if (dark) {
-		UITheme::DrawSurface(r, clicked ? UITheme::Selection : UITheme::Control, clicked ? UITheme::Muted : UITheme::Border);
+		GfxFillRect(r, clicked ? UITheme::Selection : UITheme::Control);
 	} else {
 		DrawFrameRect(r, colour, clicked ? FrameFlag::Lowered : FrameFlags{});
 	}
 
 	if ((type & WWT_MASK) == WWT_IMGBTN_2 && clicked) img++; // Show different image when clicked for #WWT_IMGBTN_2.
 	if (dark) {
+		if (DrawModernUIIcon(r, img, disabled ? UITheme::Muted : UITheme::Foreground)) return;
 		Point offset;
 		Dimension d = GetSpriteSize(img, &offset);
 		d.width -= offset.x;
@@ -415,9 +434,13 @@ static inline void DrawImageButtons(const Rect &r, WidgetType type, Colours colo
  * @param align   Alignment of the caption.
  * @param fs      Font size of the text.
  */
-static inline void DrawImageTextButtons(const Rect &r, Colours colour, bool clicked, SpriteID img, TextColour text_colour, const std::string &text, Alignment align, FontSize fs)
+static inline void DrawImageTextButtons(const Rect &r, Colours colour, bool clicked, SpriteID img, ExtendedTextColour text_colour, const std::string &text, Alignment align, FontSize fs, bool dark)
 {
-	DrawFrameRect(r, colour, clicked ? FrameFlag::Lowered : FrameFlags{});
+	if (dark) {
+		GfxFillRect(r, clicked ? UITheme::Selection : UITheme::Control);
+	} else {
+		DrawFrameRect(r, colour, clicked ? FrameFlag::Lowered : FrameFlags{});
+	}
 
 	bool rtl = _current_text_dir == TD_RTL;
 	int image_width = img != 0 ? std::max<int>(GetSquareScaledSpriteSize(img).width, r.Shrink(WidgetDimensions::scaled.framerect).Height()) : 0;
@@ -425,7 +448,9 @@ static inline void DrawImageTextButtons(const Rect &r, Colours colour, bool clic
 	Rect r_text = r.Shrink(WidgetDimensions::scaled.framerect).Indent(image_width + WidgetDimensions::scaled.hsep_wide, rtl);
 
 	if (img != 0) {
-		DrawSpriteIgnorePadding(img, PAL_NONE, r_img, {AlignmentH::Centre, align.v});
+		if (!dark || !DrawModernUIIcon(r_img, img, UITheme::Foreground)) {
+			DrawSpriteIgnorePadding(img, PAL_NONE, r_img, {AlignmentH::Centre, align.v});
+		}
 	}
 
 	if (!text.empty()) {
@@ -443,7 +468,7 @@ static inline void DrawImageTextButtons(const Rect &r, Colours colour, bool clic
  * @param align   Alignment of the text.
  * @param fs      Font size of the text.
  */
-static inline void DrawLabel(const Rect &r, TextColour colour, std::string_view str, Alignment align, FontSize fs)
+static inline void DrawLabel(const Rect &r, ExtendedTextColour colour, std::string_view str, Alignment align, FontSize fs)
 {
 	if (str.empty()) return;
 
@@ -460,7 +485,7 @@ static inline void DrawLabel(const Rect &r, TextColour colour, std::string_view 
  * @param align  Alignment of the text.
  * @param fs     Font size of the text.
  */
-static inline void DrawText(const Rect &r, TextColour colour, std::string_view str, Alignment align, FontSize fs)
+static inline void DrawText(const Rect &r, ExtendedTextColour colour, std::string_view str, Alignment align, FontSize fs)
 {
 	if (str.empty()) return;
 
@@ -564,7 +589,7 @@ static inline void DrawVerticalScrollbar(const Rect &r, Colours colour, bool up_
 	if (dark) {
 		GfxFillRect(r.Shrink(0, height), UITheme::Background);
 		auto [top, bottom] = HandleScrollbarHittest(scrollbar, r.top, r.bottom, false);
-		UITheme::DrawSurface(r.WithY(top, bottom), UITheme::Border, bar_dragged ? UITheme::Muted : UITheme::Selection);
+		GfxFillRect(r.WithY(top, bottom).Shrink(2, 0), bar_dragged ? UITheme::Muted : UITheme::Border);
 		return;
 	}
 
@@ -601,12 +626,19 @@ static inline void DrawVerticalScrollbar(const Rect &r, Colours colour, bool up_
  * @param right_clicked Right-arrow is clicked.
  * @param scrollbar     Scrollbar size, offset, and capacity information.
  */
-static inline void DrawHorizontalScrollbar(const Rect &r, Colours colour, bool left_clicked, bool bar_dragged, bool right_clicked, const Scrollbar *scrollbar)
+static inline void DrawHorizontalScrollbar(const Rect &r, Colours colour, bool left_clicked, bool bar_dragged, bool right_clicked, const Scrollbar *scrollbar, bool dark)
 {
 	int width = NWidgetScrollbar::GetHorizontalDimension().width;
 
-	DrawImageButtons(r.WithWidth(width, false), NWID_HSCROLLBAR, colour, left_clicked,  SPR_ARROW_LEFT,  {AlignmentH::Centre, AlignmentV::Middle});
-	DrawImageButtons(r.WithWidth(width, true),  NWID_HSCROLLBAR, colour, right_clicked, SPR_ARROW_RIGHT, {AlignmentH::Centre, AlignmentV::Middle});
+	DrawImageButtons(r.WithWidth(width, false), NWID_HSCROLLBAR, colour, left_clicked,  SPR_ARROW_LEFT,  {AlignmentH::Centre, AlignmentV::Middle}, dark);
+	DrawImageButtons(r.WithWidth(width, true),  NWID_HSCROLLBAR, colour, right_clicked, SPR_ARROW_RIGHT, {AlignmentH::Centre, AlignmentV::Middle}, dark);
+
+	if (dark) {
+		GfxFillRect(r.Shrink(width, 0), UITheme::Background);
+		auto [left, right] = HandleScrollbarHittest(scrollbar, r.left, r.right, true);
+		GfxFillRect(r.WithX(left, right).Shrink(0, 2), bar_dragged ? UITheme::Muted : UITheme::Border);
+		return;
+	}
 
 	PixelColour c1 = GetColourGradient(colour, Shade::Dark);
 	PixelColour c2 = GetColourGradient(colour, Shade::Lightest);
@@ -807,19 +839,23 @@ void DrawCaption(const Rect &r, Colours colour, Owner owner, TextColour text_col
  *
  * @note Magic constants are also used in #NWidgetLeaf::ButtonHit.
  */
-static inline void DrawButtonDropdown(const Rect &r, Colours colour, bool clicked_button, bool clicked_dropdown, std::string_view str, Alignment align)
+static inline void DrawButtonDropdown(const Rect &r, Colours colour, bool clicked_button, bool clicked_dropdown, std::string_view str, Alignment align, bool dark, bool disabled)
 {
 	bool rtl = _current_text_dir == TD_RTL;
 
 	Rect text = r.Indent(NWidgetLeaf::dropdown_dimension.width, !rtl);
-	DrawFrameRect(text, colour, clicked_button ? FrameFlag::Lowered : FrameFlags{});
+	if (dark) {
+		GfxFillRect(text, clicked_button ? UITheme::Selection : UITheme::Control);
+	} else {
+		DrawFrameRect(text, colour, clicked_button ? FrameFlag::Lowered : FrameFlags{});
+	}
 	if (!str.empty()) {
 		text = text.CentreToHeight(GetCharacterHeight(FontSize::Normal)).Shrink(WidgetDimensions::scaled.dropdowntext, RectPadding::zero);
-		DrawString(text, str, TextColour::Black, align);
+		DrawString(text, str, dark ? UITheme::Text(disabled ? UITheme::Muted : UITheme::Foreground) : ExtendedTextColour{TextColour::Black}, align);
 	}
 
 	Rect button = r.WithWidth(NWidgetLeaf::dropdown_dimension.width, !rtl);
-	DrawImageButtons(button, WWT_DROPDOWN, colour, clicked_dropdown, SPR_ARROW_DOWN, {AlignmentH::Centre, AlignmentV::Middle});
+	DrawImageButtons(button, WWT_DROPDOWN, colour, clicked_dropdown, SPR_ARROW_DOWN, {AlignmentH::Centre, AlignmentV::Middle}, dark, disabled);
 }
 
 /**
@@ -2396,18 +2432,28 @@ void NWidgetBackground::Draw(const Window *w)
 	switch (this->type) {
 		case WWT_PANEL:
 			if (UITheme::AppliesTo(*w)) {
-				UITheme::DrawSurface(r, this->IsLowered() ? UITheme::Selection : UITheme::Background);
+				GfxFillRect(r, this->IsLowered() ? UITheme::Selection : UITheme::Panel);
 			} else {
 				DrawFrameRect(r, this->colour, this->IsLowered() ? FrameFlag::Lowered : FrameFlags{});
 			}
 			break;
 
 		case WWT_FRAME:
-			DrawFrame(r, this->colour, this->text_colour, GetStringForWidget(w, this), this->align, this->text_size);
+			if (UITheme::AppliesTo(*w)) {
+				GfxFillRect(r, UITheme::Panel);
+				DrawLabel(r, UITheme::Text(), GetStringForWidget(w, this), this->align, this->text_size);
+			} else {
+				DrawFrame(r, this->colour, this->text_colour, GetStringForWidget(w, this), this->align, this->text_size);
+			}
 			break;
 
 		case WWT_INSET:
-			DrawInset(r, this->colour, this->text_colour, GetStringForWidget(w, this), this->align, this->text_size);
+			if (UITheme::AppliesTo(*w)) {
+				GfxFillRect(r, UITheme::Background);
+				DrawLabel(r, UITheme::Text(), GetStringForWidget(w, this), this->align, this->text_size);
+			} else {
+				DrawInset(r, this->colour, this->text_colour, GetStringForWidget(w, this), this->align, this->text_size);
+			}
 			break;
 
 		default:
@@ -2686,7 +2732,7 @@ void NWidgetScrollbar::Draw(const Window *w)
 	bool middle_lowered = !this->disp_flags.Any({NWidgetDisplayFlag::ScrollbarUp, NWidgetDisplayFlag::ScrollbarDown}) && w->mouse_capture_widget == this->index;
 
 	if (this->type == NWID_HSCROLLBAR) {
-		DrawHorizontalScrollbar(r, this->colour, up_lowered, middle_lowered, down_lowered, this);
+		DrawHorizontalScrollbar(r, this->colour, up_lowered, middle_lowered, down_lowered, this, UITheme::AppliesTo(*w));
 	} else {
 		DrawVerticalScrollbar(r, this->colour, up_lowered, middle_lowered, down_lowered, this, UITheme::AppliesTo(*w));
 	}
@@ -3069,6 +3115,7 @@ void NWidgetLeaf::Draw(const Window *w)
 
 	bool clicked = this->IsLowered();
 	const bool dark = UITheme::AppliesTo(*w);
+	const auto foreground = dark ? UITheme::Text(this->IsDisabled() ? UITheme::Muted : UITheme::Foreground) : ExtendedTextColour{this->text_colour};
 	switch (this->type) {
 		case WWT_EMPTY:
 			/* WWT_EMPTY used as a spacer indicates a potential design issue. */
@@ -3079,7 +3126,7 @@ void NWidgetLeaf::Draw(const Window *w)
 
 		case WWT_PUSHBTN:
 			if (dark) {
-				UITheme::DrawSurface(r, clicked ? UITheme::Selection : UITheme::Control);
+				GfxFillRect(r, clicked ? UITheme::Selection : UITheme::Control);
 			} else {
 				DrawFrameRect(r, this->colour, clicked ? FrameFlag::Lowered : FrameFlags{});
 			}
@@ -3102,13 +3149,17 @@ void NWidgetLeaf::Draw(const Window *w)
 		case WWT_TEXTBTN:
 		case WWT_PUSHTXTBTN:
 		case WWT_TEXTBTN_2:
-			DrawFrameRect(r, this->colour, clicked ? FrameFlag::Lowered : FrameFlags{});
-			DrawLabel(r, this->text_colour, GetStringForWidget(w, this, (type & WWT_MASK) == WWT_TEXTBTN_2 && clicked), this->align, this->text_size);
+			if (dark) {
+				GfxFillRect(r, clicked ? UITheme::Selection : UITheme::Control);
+			} else {
+				DrawFrameRect(r, this->colour, clicked ? FrameFlag::Lowered : FrameFlags{});
+			}
+			DrawLabel(r, foreground, GetStringForWidget(w, this, (type & WWT_MASK) == WWT_TEXTBTN_2 && clicked), this->align, this->text_size);
 			break;
 
 		case WWT_IMGTEXTBTN:
 		case WWT_PUSHIMGTEXTBTN:
-			DrawImageTextButtons(r, this->colour, clicked, this->widget_data.sprite, this->text_colour, GetStringForWidget(w, this), this->align, this->text_size);
+			DrawImageTextButtons(r, this->colour, clicked, this->widget_data.sprite, foreground, GetStringForWidget(w, this), this->align, this->text_size, dark);
 			break;
 
 		case WWT_ARROWBTN:
@@ -3121,20 +3172,24 @@ void NWidgetLeaf::Draw(const Window *w)
 				case ArrowWidgetType::Right:    sprite = SPR_ARROW_RIGHT; break;
 				default: NOT_REACHED();
 			}
-			DrawImageButtons(r, WWT_PUSHIMGBTN, this->colour, clicked, sprite, this->align);
+			DrawImageButtons(r, WWT_PUSHIMGBTN, this->colour, clicked, sprite, this->align, dark, this->IsDisabled());
 			break;
 		}
 
 		case WWT_LABEL:
-			DrawLabel(r, this->text_colour, GetStringForWidget(w, this), this->align, this->text_size);
+			DrawLabel(r, foreground, GetStringForWidget(w, this), this->align, this->text_size);
 			break;
 
 		case WWT_TEXT:
-			DrawText(r, this->text_colour, GetStringForWidget(w, this), this->align, this->text_size);
+			DrawText(r, foreground, GetStringForWidget(w, this), this->align, this->text_size);
 			break;
 
 		case WWT_MATRIX:
-			DrawMatrix(r, this->colour, clicked, this->widget_data.matrix.width, this->widget_data.matrix.height, this->resize_x, this->resize_y);
+			if (dark) {
+				GfxFillRect(r, UITheme::Panel);
+			} else {
+				DrawMatrix(r, this->colour, clicked, this->widget_data.matrix.width, this->widget_data.matrix.height, this->resize_x, this->resize_y);
+			}
 			break;
 
 		case WWT_EDITBOX: {
@@ -3144,11 +3199,23 @@ void NWidgetLeaf::Draw(const Window *w)
 		}
 
 		case WWT_CAPTION:
-			DrawCaption(r, this->colour, w->owner, this->text_colour, GetStringForWidget(w, this), this->align, this->text_size);
+			if (dark) {
+				GfxFillRect(r, UITheme::Control);
+				if (w->owner < MAX_COMPANIES) {
+					GfxFillRect(r.WithY(r.bottom, r.bottom), GetColourGradient(_company_colours[w->owner], Shade::Normal));
+				}
+				DrawLabel(r.Shrink(WidgetDimensions::scaled.captiontext.left, 0), UITheme::Text(), GetStringForWidget(w, this), this->align, this->text_size);
+			} else {
+				DrawCaption(r, this->colour, w->owner, this->text_colour, GetStringForWidget(w, this), this->align, this->text_size);
+			}
 			break;
 
 		case WWT_SHADEBOX:
-			DrawShadeBox(r, this->colour, w->IsShaded());
+			if (dark) {
+				DrawImageButtons(r, WWT_SHADEBOX, this->colour, w->IsShaded(), w->IsShaded() ? SPR_ARROW_DOWN : SPR_ARROW_UP, {AlignmentH::Centre, AlignmentV::Middle}, true);
+			} else {
+				DrawShadeBox(r, this->colour, w->IsShaded());
+			}
 			break;
 
 		case WWT_DEBUGBOX:
@@ -3156,28 +3223,53 @@ void NWidgetLeaf::Draw(const Window *w)
 			break;
 
 		case WWT_STICKYBOX:
-			DrawStickyBox(r, this->colour, w->flags.Test(WindowFlag::Sticky));
+			if (dark) {
+				const bool pinned = w->flags.Test(WindowFlag::Sticky);
+				DrawImageButtons(r, WWT_STICKYBOX, this->colour, pinned, pinned ? SPR_PIN_UP : SPR_PIN_DOWN, {AlignmentH::Centre, AlignmentV::Middle}, true);
+			} else {
+				DrawStickyBox(r, this->colour, w->flags.Test(WindowFlag::Sticky));
+			}
 			break;
 
 		case WWT_DEFSIZEBOX:
-			DrawDefSizeBox(r, this->colour, clicked);
+			if (dark) {
+				DrawImageButtons(r, WWT_DEFSIZEBOX, this->colour, clicked, SPR_WINDOW_DEFSIZE, {AlignmentH::Centre, AlignmentV::Middle}, true);
+			} else {
+				DrawDefSizeBox(r, this->colour, clicked);
+			}
 			break;
 
 		case WWT_RESIZEBOX:
+			if (dark) {
+				GfxFillRect(r, UITheme::Control);
+				const bool left = this->pos_x < (w->width / 2);
+				const int length = std::min(r.Width(), r.Height()) / 2;
+				const int x = left ? r.left + 2 : r.right - 2;
+				const int y = r.bottom - 2;
+				for (int i = length; i > 0; i -= 3) {
+					GfxDrawLine(x, y - i, x + (left ? i : -i), y, UITheme::Muted);
+				}
+				break;
+			}
 			DrawResizeBox(r, this->colour, this->pos_x < (w->width / 2), w->flags.Test(WindowFlag::SizingLeft) || w->flags.Test(WindowFlag::SizingRight), this->widget_data.resize_widget_type == ResizeWidgetType::ShowBevel);
 			break;
 
 		case WWT_CLOSEBOX:
-			DrawCloseBox(r, this->colour);
+			if (dark) {
+				GfxFillRect(r, UITheme::Control);
+				DrawModernUIIcon(r, SPR_CLOSEBOX, UITheme::Foreground);
+			} else {
+				DrawCloseBox(r, this->colour);
+			}
 			break;
 
 		case WWT_DROPDOWN:
-			DrawButtonDropdown(r, this->colour, false, clicked, GetStringForWidget(w, this), this->align);
+			DrawButtonDropdown(r, this->colour, false, clicked, GetStringForWidget(w, this), this->align, dark, this->IsDisabled());
 			break;
 
 		case NWID_BUTTON_DROPDOWN:
 		case NWID_PUSHBUTTON_DROPDOWN:
-			DrawButtonDropdown(r, this->colour, clicked, this->disp_flags.Test(NWidgetDisplayFlag::DropdownActive), GetStringForWidget(w, this), this->align);
+			DrawButtonDropdown(r, this->colour, clicked, this->disp_flags.Test(NWidgetDisplayFlag::DropdownActive), GetStringForWidget(w, this), this->align, dark, this->IsDisabled());
 			break;
 
 		default:
@@ -3187,7 +3279,12 @@ void NWidgetLeaf::Draw(const Window *w)
 
 	bool themed_image = dark && (this->type == WWT_IMGBTN || this->type == WWT_PUSHIMGBTN || this->type == WWT_IMGBTN_2);
 	const bool modern_toolbar = this->type == WWT_EMPTY && w->window_class == WindowClass::MainToolbar && UseModernUILayout();
-	if (this->IsDisabled() && this->type != WWT_BOOLBTN && !themed_image && !modern_toolbar) {
+	const bool themed_text = dark && (this->type == WWT_TEXTBTN || this->type == WWT_TEXTBTN_2 || this->type == WWT_PUSHTXTBTN ||
+			this->type == WWT_DROPDOWN || this->type == NWID_BUTTON_DROPDOWN || this->type == NWID_PUSHBUTTON_DROPDOWN);
+	if (dark && this->index >= 0 && w->IsWidgetGloballyFocused(this->index)) {
+		GfxFillRect(r.WithY(r.bottom, r.bottom), UITheme::Muted);
+	}
+	if (this->IsDisabled() && this->type != WWT_BOOLBTN && !themed_image && !modern_toolbar && !themed_text) {
 		/* WWT_BOOLBTN is excluded as it draws its own disabled state. */
 		GfxFillRect(r.Shrink(WidgetDimensions::scaled.bevel), GetColourGradient(this->colour, Shade::Darker), FillRectMode::Checker);
 	}

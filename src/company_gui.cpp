@@ -8,6 +8,7 @@
 /** @file company_gui.cpp %Company related GUIs. */
 
 #include "stdafx.h"
+#include "ui_theme.h"
 #include "currency_func.h"
 #include "error.h"
 #include "gui.h"
@@ -163,7 +164,7 @@ static uint GetMaxCategoriesWidth()
  * @param start_y The top to start drawing from.
  * @param list The list of expenses to draw.
  */
-static void DrawCategory(const Rect &r, int start_y, const ExpensesList &list)
+static void DrawCategory(const Rect &r, int start_y, const ExpensesList &list, bool dark)
 {
 	Rect tr = r.Indent(WidgetDimensions::scaled.hsep_indent, _current_text_dir == TD_RTL);
 
@@ -180,27 +181,27 @@ static void DrawCategory(const Rect &r, int start_y, const ExpensesList &list)
  * @param r Available space for drawing.
  * @note The environment must provide padding at the left and right of \a r.
  */
-static void DrawCategories(const Rect &r)
+static void DrawCategories(const Rect &r, bool dark)
 {
 	int y = r.top;
 	/* Draw description of 12-minute economic period. */
-	DrawString(r.left, r.right, y, (TimerGameEconomy::UsingWallclockUnits() ? STR_FINANCES_PERIOD_CAPTION : STR_FINANCES_YEAR_CAPTION), TextColour::FromString, AlignmentH::Start, true);
+	DrawString(r.left, r.right, y, (TimerGameEconomy::UsingWallclockUnits() ? STR_FINANCES_PERIOD_CAPTION : STR_FINANCES_YEAR_CAPTION), dark ? UITheme::Text() : ExtendedTextColour{TextColour::FromString}, AlignmentH::Start, true);
 	y += GetCharacterHeight(FontSize::Normal) + WidgetDimensions::scaled.vsep_wide;
 
 	for (const ExpensesList &list : _expenses_list_types) {
 		/* Draw category title and advance y */
-		DrawString(r.left, r.right, y, list.title, TextColour::FromString, AlignmentH::Start);
+		DrawString(r.left, r.right, y, list.title, dark ? UITheme::Text() : ExtendedTextColour{TextColour::FromString}, AlignmentH::Start);
 		y += GetCharacterHeight(FontSize::Normal);
 
 		/* Draw category items and advance y */
-		DrawCategory(r, y, list);
+		DrawCategory(r, y, list, dark);
 		y += list.GetHeight();
 
 		/* Advance y by the height of the horizontal line between amounts and subtotal */
 		y += WidgetDimensions::scaled.vsep_normal;
 
 		/* Draw category total and advance y */
-		DrawString(r.left, r.right, y, STR_FINANCES_TOTAL_CAPTION, TextColour::FromString, AlignmentH::End);
+		DrawString(r.left, r.right, y, STR_FINANCES_TOTAL_CAPTION, dark ? UITheme::Text() : ExtendedTextColour{TextColour::FromString}, AlignmentH::End);
 		y += GetCharacterHeight(FontSize::Normal);
 
 		/* Advance y by a blockspace after this category block */
@@ -209,7 +210,7 @@ static void DrawCategories(const Rect &r)
 
 	/* Draw total profit/loss */
 	y += WidgetDimensions::scaled.vsep_normal;
-	DrawString(r.left, r.right, y, STR_FINANCES_PROFIT, TextColour::FromString, AlignmentH::Start);
+	DrawString(r.left, r.right, y, STR_FINANCES_PROFIT, dark ? UITheme::Text() : ExtendedTextColour{TextColour::FromString}, AlignmentH::Start);
 }
 
 /**
@@ -220,8 +221,9 @@ static void DrawCategories(const Rect &r)
  * @param top    Top coordinate of the space to draw in.
  * @param colour The TextColour of the string.
  */
-static void DrawPrice(Money amount, int left, int right, int top, TextColour colour)
+static void DrawPrice(Money amount, int left, int right, int top, TextColour colour, bool dark)
 {
+	const auto foreground = dark ? UITheme::Text(amount == 0 ? UITheme::Muted : amount < 0 ? UITheme::Positive : UITheme::Error) : ExtendedTextColour{colour};
 	StringID str = STR_FINANCES_NEGATIVE_INCOME;
 	if (amount == 0) {
 		str = STR_FINANCES_ZERO_INCOME;
@@ -229,7 +231,7 @@ static void DrawPrice(Money amount, int left, int right, int top, TextColour col
 		amount = -amount;
 		str = STR_FINANCES_POSITIVE_INCOME;
 	}
-	DrawString(left, right, top, GetString(str, amount), colour, AlignmentH::ForceRight);
+	DrawString(left, right, top, GetString(str, amount), foreground, AlignmentH::ForceRight);
 }
 
 /**
@@ -240,7 +242,7 @@ static void DrawPrice(Money amount, int left, int right, int top, TextColour col
  * @param tbl The actual expenses.
  * @return The income sum of the category.
  */
-static Money DrawYearCategory(const Rect &r, int start_y, const ExpensesList &list, const Expenses &tbl)
+static Money DrawYearCategory(const Rect &r, int start_y, const ExpensesList &list, const Expenses &tbl, bool dark)
 {
 	int y = start_y;
 	Money sum = 0;
@@ -248,14 +250,14 @@ static Money DrawYearCategory(const Rect &r, int start_y, const ExpensesList &li
 	for (const ExpensesType &et : list.items) {
 		Money cost = tbl[et];
 		sum += cost;
-		if (cost != 0) DrawPrice(cost, r.left, r.right, y, TextColour::Black);
+		if (cost != 0) DrawPrice(cost, r.left, r.right, y, TextColour::Black, dark);
 		y += GetCharacterHeight(FontSize::Normal);
 	}
 
 	/* Draw the total at the bottom of the category. */
-	GfxFillRect(r.left, y, r.right, y + WidgetDimensions::scaled.bevel.top - 1, PC_BLACK);
+	GfxFillRect(r.left, y, r.right, y + WidgetDimensions::scaled.bevel.top - 1, dark ? UITheme::Border : PC_BLACK);
 	y += WidgetDimensions::scaled.vsep_normal;
-	if (sum != 0) DrawPrice(sum, r.left, r.right, y, TextColour::White);
+	if (sum != 0) DrawPrice(sum, r.left, r.right, y, TextColour::White, dark);
 
 	/* Return the sum for the yearly total. */
 	return sum;
@@ -269,27 +271,27 @@ static Money DrawYearCategory(const Rect &r, int start_y, const ExpensesList &li
  * @param tbl  Reference to table of amounts for \a year.
  * @note The environment must provide padding at the left and right of \a r.
  */
-static void DrawYearColumn(const Rect &r, TimerGameEconomy::Year year, const Expenses &tbl)
+static void DrawYearColumn(const Rect &r, TimerGameEconomy::Year year, const Expenses &tbl, bool dark)
 {
 	int y = r.top;
 	Money sum;
 
 	/* Year header */
-	DrawString(r.left, r.right, y, GetString(STR_FINANCES_YEAR, year), TextColour::FromString, AlignmentH::ForceRight, true);
+	DrawString(r.left, r.right, y, GetString(STR_FINANCES_YEAR, year), dark ? UITheme::Text() : ExtendedTextColour{TextColour::FromString}, AlignmentH::ForceRight, true);
 	y += GetCharacterHeight(FontSize::Normal) + WidgetDimensions::scaled.vsep_wide;
 
 	/* Categories */
 	for (const ExpensesList &list : _expenses_list_types) {
 		y += GetCharacterHeight(FontSize::Normal);
-		sum += DrawYearCategory(r, y, list, tbl);
+		sum += DrawYearCategory(r, y, list, tbl, dark);
 		/* Expense list + expense category title + expense category total + blockspace after category */
 		y += list.GetHeight() + WidgetDimensions::scaled.vsep_normal + GetCharacterHeight(FontSize::Normal) + WidgetDimensions::scaled.vsep_wide;
 	}
 
 	/* Total income. */
-	GfxFillRect(r.left, y, r.right, y + WidgetDimensions::scaled.bevel.top - 1, PC_BLACK);
+	GfxFillRect(r.left, y, r.right, y + WidgetDimensions::scaled.bevel.top - 1, dark ? UITheme::Border : PC_BLACK);
 	y += WidgetDimensions::scaled.vsep_normal;
-	DrawPrice(sum, r.left, r.right, y, TextColour::White);
+	DrawPrice(sum, r.left, r.right, y, TextColour::White, dark);
 }
 
 static constexpr std::initializer_list<NWidgetPart> _nested_company_finances_widgets = {
@@ -431,7 +433,7 @@ struct CompanyFinancesWindow : Window {
 	{
 		switch (widget) {
 			case WID_CF_EXPS_CATEGORY:
-				DrawCategories(r);
+				DrawCategories(r, UITheme::AppliesTo(*this));
 				break;
 
 			case WID_CF_EXPS_PRICE1:
@@ -442,12 +444,12 @@ struct CompanyFinancesWindow : Window {
 
 				const Company *c = Company::Get(this->window_number);
 				const auto &expenses = c->yearly_expenses[NUM_PERIODS - period - 1];
-				DrawYearColumn(r, TimerGameEconomy::year - (NUM_PERIODS - period - 1), expenses);
+				DrawYearColumn(r, TimerGameEconomy::year - (NUM_PERIODS - period - 1), expenses, UITheme::AppliesTo(*this));
 				break;
 			}
 
 			case WID_CF_BALANCE_LINE:
-				GfxFillRect(r.left, r.top, r.right, r.top + WidgetDimensions::scaled.bevel.top - 1, PC_BLACK);
+				GfxFillRect(r.left, r.top, r.right, r.top + WidgetDimensions::scaled.bevel.top - 1, UITheme::AppliesTo(*this) ? UITheme::Border : PC_BLACK);
 				break;
 		}
 	}

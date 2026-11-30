@@ -8,6 +8,7 @@
 /** @file town_gui.cpp GUI for towns. */
 
 #include "stdafx.h"
+#include "ui_theme.h"
 #include "modern_ui_gui.h"
 #include "town.h"
 #include "viewport_func.h"
@@ -393,8 +394,10 @@ public:
 		if (widget != WID_TV_INFO) return;
 
 		Rect tr = r.Shrink(WidgetDimensions::scaled.framerect);
+		const bool dark = UITheme::AppliesTo(*this);
+		const auto colour = dark ? UITheme::Text() : ExtendedTextColour{TextColour::FromString};
 
-		DrawString(tr, GetString(STR_TOWN_VIEW_POPULATION_HOUSES, this->town->cache.population, this->town->cache.num_houses));
+		DrawString(tr, GetString(STR_TOWN_VIEW_POPULATION_HOUSES, this->town->cache.population, this->town->cache.num_houses), colour);
 		tr.top += GetCharacterHeight(FontSize::Normal);
 
 		StringID str_last_period = TimerGameEconomy::UsingWallclockUnits() ? STR_TOWN_VIEW_CARGO_LAST_MINUTE_MAX : STR_TOWN_VIEW_CARGO_LAST_MONTH_MAX;
@@ -404,9 +407,9 @@ public:
 				CargoType cargo_type = cs->Index();
 				auto it = this->town->GetCargoSupplied(cargo_type);
 				if (it == std::end(this->town->supplied)) {
-					DrawString(tr, GetString(str_last_period, 1ULL << cargo_type, 0, 0));
+					DrawString(tr, GetString(str_last_period, 1ULL << cargo_type, 0, 0), colour);
 				} else {
-					DrawString(tr, GetString(str_last_period, 1ULL << cargo_type, it->history[LAST_MONTH].transported, it->history[LAST_MONTH].production));
+					DrawString(tr, GetString(str_last_period, 1ULL << cargo_type, it->history[LAST_MONTH].transported, it->history[LAST_MONTH].production), colour);
 				}
 				tr.top += GetCharacterHeight(FontSize::Normal);
 			}
@@ -419,7 +422,7 @@ public:
 			if (this->town->goal[i] == TOWN_GROWTH_DESERT && (GetTropicZone(this->town->xy) != TropicZone::Desert || this->town->cache.population <= 60)) continue;
 
 			if (first) {
-				DrawString(tr, STR_TOWN_VIEW_CARGO_FOR_TOWNGROWTH);
+				DrawString(tr, STR_TOWN_VIEW_CARGO_FOR_TOWNGROWTH, colour);
 				tr.top += GetCharacterHeight(FontSize::Normal);
 				first = false;
 			}
@@ -442,33 +445,33 @@ public:
 					}
 				}
 
-				DrawString(tr.Indent(20, rtl), GetString(string, cargo->name));
+				DrawString(tr.Indent(20, rtl), GetString(string, cargo->name), dark ? UITheme::Text(this->town->received[i].old_act == 0 ? UITheme::Alert : UITheme::Positive) : colour);
 			} else {
 				string = STR_TOWN_VIEW_CARGO_FOR_TOWNGROWTH_DELIVERED;
 				if (this->town->received[i].old_act < this->town->goal[i]) {
 					string = STR_TOWN_VIEW_CARGO_FOR_TOWNGROWTH_REQUIRED;
 				}
-				DrawString(tr.Indent(20, rtl), GetString(string, cargo->Index(), this->town->received[i].old_act, cargo->Index(), this->town->goal[i]));
+				DrawString(tr.Indent(20, rtl), GetString(string, cargo->Index(), this->town->received[i].old_act, cargo->Index(), this->town->goal[i]), dark ? UITheme::Text(this->town->received[i].old_act < this->town->goal[i] ? UITheme::Alert : UITheme::Positive) : colour);
 			}
 			tr.top += GetCharacterHeight(FontSize::Normal);
 		}
 
 		if (this->town->flags.Test(TownFlag::IsGrowing)) {
-			DrawString(tr, GetString(this->town->fund_buildings_months == 0 ? STR_TOWN_VIEW_TOWN_GROWS_EVERY : STR_TOWN_VIEW_TOWN_GROWS_EVERY_FUNDED, RoundDivSU(this->town->growth_rate + 1, Ticks::DAY_TICKS)));
+			DrawString(tr, GetString(this->town->fund_buildings_months == 0 ? STR_TOWN_VIEW_TOWN_GROWS_EVERY : STR_TOWN_VIEW_TOWN_GROWS_EVERY_FUNDED, RoundDivSU(this->town->growth_rate + 1, Ticks::DAY_TICKS)), dark ? UITheme::Text(UITheme::Positive) : colour);
 			tr.top += GetCharacterHeight(FontSize::Normal);
 		} else {
-			DrawString(tr, STR_TOWN_VIEW_TOWN_GROW_STOPPED);
+			DrawString(tr, STR_TOWN_VIEW_TOWN_GROW_STOPPED, dark ? UITheme::Text(UITheme::Alert) : colour);
 			tr.top += GetCharacterHeight(FontSize::Normal);
 		}
 
 		/* only show the town noise, if the noise option is activated. */
 		if (_settings_game.economy.station_noise_level) {
-			DrawString(tr, GetString(STR_TOWN_VIEW_NOISE_IN_TOWN, this->town->noise_reached, this->town->MaxTownNoise()));
+			DrawString(tr, GetString(STR_TOWN_VIEW_NOISE_IN_TOWN, this->town->noise_reached, this->town->MaxTownNoise()), colour);
 			tr.top += GetCharacterHeight(FontSize::Normal);
 		}
 
 		if (!this->town->text.empty()) {
-			tr.top = DrawStringMultiLine(tr, this->town->text.GetDecodedString(), TextColour::Black);
+			tr.top = DrawStringMultiLine(tr, this->town->text.GetDecodedString(), dark ? UITheme::Text(UITheme::Muted) : ExtendedTextColour{TextColour::Black});
 		}
 	}
 
@@ -887,8 +890,10 @@ public:
 
 			case WID_TD_LIST: {
 				Rect tr = r.Shrink(WidgetDimensions::scaled.framerect);
+				const bool dark = UITheme::AppliesTo(*this);
+				const auto colour = dark ? UITheme::Text() : ExtendedTextColour{TextColour::FromString};
 				if (this->towns.empty()) { // No towns available.
-					DrawString(tr, STR_TOWN_DIRECTORY_NONE);
+					DrawString(tr, STR_TOWN_DIRECTORY_NONE, colour);
 					break;
 				}
 
@@ -902,6 +907,7 @@ public:
 				for (auto it = first; it != last; ++it) {
 					const Town *t = *it;
 					assert(t->xy != INVALID_TILE);
+					if (dark) UITheme::DrawListRow(r.WithY(tr.top, tr.top + this->resize.step_height - 1));
 
 					/* Draw rating icon. */
 					if (_game_mode == GameMode::Editor || !t->have_ratings.Test(_local_company)) {
@@ -913,7 +919,7 @@ public:
 						DrawSprite(icon, PAL_NONE, icon_x, tr.top + (this->resize.step_height - icon_size.height) / 2);
 					}
 
-					DrawString(tr.left, tr.right, tr.top + (this->resize.step_height - GetCharacterHeight(FontSize::Normal)) / 2, GetTownString(t, t->cache.population));
+					DrawString(tr.left, tr.right, tr.top + (this->resize.step_height - GetCharacterHeight(FontSize::Normal)) / 2, GetTownString(t, t->cache.population), colour);
 
 					tr.top += this->resize.step_height;
 				}

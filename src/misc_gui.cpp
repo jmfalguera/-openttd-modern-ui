@@ -8,6 +8,7 @@
 /** @file misc_gui.cpp GUIs for a number of misc windows. */
 
 #include "stdafx.h"
+#include "modern_ui_icons.h"
 #include "ui_theme.h"
 #include "debug.h"
 #include "landscape.h"
@@ -652,10 +653,15 @@ struct TooltipsWindow : public Window
 	void DrawWidget(const Rect &r, WidgetID widget) const override
 	{
 		if (widget != WID_TT_BACKGROUND) return;
-		GfxFillRect(r, PC_BLACK);
-		GfxFillRect(r.Shrink(WidgetDimensions::scaled.bevel), PC_LIGHT_YELLOW);
+		const bool dark = this->parent != nullptr && UITheme::AppliesTo(*this->parent);
+		if (dark) {
+			UITheme::DrawSurface(r, UITheme::Panel);
+		} else {
+			GfxFillRect(r, PC_BLACK);
+			GfxFillRect(r.Shrink(WidgetDimensions::scaled.bevel), PC_LIGHT_YELLOW);
+		}
 
-		DrawStringMultiLine(r.Shrink(WidgetDimensions::scaled.framerect).Shrink(WidgetDimensions::scaled.fullbevel), this->text.GetDecodedString(), TextColour::Black, {AlignmentH::Centre, AlignmentV::Middle});
+		DrawStringMultiLine(r.Shrink(WidgetDimensions::scaled.framerect).Shrink(WidgetDimensions::scaled.fullbevel), this->text.GetDecodedString(), dark ? UITheme::Text() : ExtendedTextColour{TextColour::Black}, {AlignmentH::Centre, AlignmentV::Middle});
 	}
 
 	void OnMouseLoop() override
@@ -749,12 +755,16 @@ void QueryString::DrawEditBox(const Window *w, WidgetID wid) const
 	const bool empty = this->text.GetText().empty();
 	const bool focussed = w->IsWidgetGloballyFocused(wid) || IsOSKOpenedFor(w, wid);
 	if (dark) {
-		UITheme::DrawSurface(cr, empty ? UITheme::IconDisabled : UITheme::IconBackground, wi->IsLowered() ? UITheme::Foreground : UITheme::Border);
+		GfxFillRect(cr, wi->IsLowered() ? UITheme::Selection : UITheme::Control);
 		UITheme::DrawSurface(fr, UITheme::Control, focussed ? UITheme::Muted : UITheme::Border);
 	} else {
 		DrawFrameRect(cr, wi->colour, wi->IsLowered() ? FrameFlag::Lowered : FrameFlags{});
 	}
-	DrawSpriteIgnorePadding(rtl ? SPR_IMG_DELETE_RIGHT : SPR_IMG_DELETE_LEFT, PAL_NONE, cr, {AlignmentH::Centre, AlignmentV::Middle});
+	if (dark) {
+		DrawModernUIIcon(cr, SPR_CLOSEBOX, empty ? UITheme::Muted : UITheme::Foreground);
+	} else {
+		DrawSpriteIgnorePadding(rtl ? SPR_IMG_DELETE_RIGHT : SPR_IMG_DELETE_LEFT, PAL_NONE, cr, {AlignmentH::Centre, AlignmentV::Middle});
+	}
 	if (!dark) {
 		if (empty) GfxFillRect(cr.Shrink(WidgetDimensions::scaled.bevel), GetColourGradient(wi->colour, Shade::Darker), FillRectMode::Checker);
 		DrawFrameRect(fr, wi->colour, {FrameFlag::Lowered, FrameFlag::Darkened});
