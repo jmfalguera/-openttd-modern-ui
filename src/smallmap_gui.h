@@ -20,6 +20,8 @@ void BuildLinkStatsLegend();
 
 void BuildIndustriesLegend();
 void ShowSmallMap();
+void ShowModernMinimap();
+void RelayoutModernMinimap();
 void BuildLandLegend();
 void BuildOwnerLegend();
 

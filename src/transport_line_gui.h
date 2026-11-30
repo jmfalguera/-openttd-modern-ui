@@ -11,6 +11,9 @@
 
 #include "order_type.h"
 
+OrderListID GetHighlightedTransportLine();
+void ClearHighlightedTransportLine();
+
 void ShowTransportLines(OrderListID selected = OrderListID::Invalid());
 
 #endif

@@ -61,6 +61,14 @@
  */
 
 #include "stdafx.h"
+#include "modern_ui_gui.h"
+#include "transport_line_gui.h"
+#include "clear_func.h"
+#include "bridge.h"
+#include "rail_map.h"
+#include "road_map.h"
+#include "order_base.h"
+#include "palette_func.h"
 #include "core/backup_type.hpp"
 #include "landscape.h"
 #include "viewport_func.h"
@@ -1207,7 +1215,7 @@ static int GetViewportY(Point tile)
 /**
  * Add the landscape to the viewport, i.e. all ground tiles and buildings.
  */
-static void ViewportAddLandscape()
+static void ViewportAddLandscape(bool hide_roads, bool hide_rails)
 {
 	assert(_vd.dpi.top <= _vd.dpi.top + _vd.dpi.height);
 	assert(_vd.dpi.left <= _vd.dpi.left + _vd.dpi.width);
@@ -1312,7 +1320,14 @@ static void ViewportAddLandscape()
 				_vd.last_foundation_child[FoundationPart::Normal] = LAST_CHILD_NONE;
 				_vd.last_foundation_child[FoundationPart::Halftile] = LAST_CHILD_NONE;
 
-				_tile_type_procs[tile_type]->draw_tile_proc(&_cur_ti);
+				const bool hide_surface = (hide_roads && tile_type == TileType::Road && IsNormalRoad(_cur_ti.tile)) ||
+						(hide_rails && tile_type == TileType::Railway && IsPlainRail(_cur_ti.tile));
+				if (hide_surface) {
+					DrawClearLandTile(&_cur_ti, 3);
+					DrawBridgeMiddle(&_cur_ti, {});
+				} else {
+					_tile_type_procs[tile_type]->draw_tile_proc(&_cur_ti);
+				}
 				if (_cur_ti.tile != INVALID_TILE) DrawTileSelection(&_cur_ti);
 			}
 		}
@@ -1831,10 +1846,11 @@ void ViewportDoDraw(const Viewport &vp, int left, int top, int right, int bottom
 	_vd.dpi.dst_ptr = BlitterFactory::GetCurrentBlitter()->MoveTo(_cur_dpi->dst_ptr, x - _cur_dpi->left, y - _cur_dpi->top);
 	AutoRestoreBackup dpi_backup(_cur_dpi, &_vd.dpi);
 
-	ViewportAddLandscape();
-	ViewportAddVehicles(&_vd.dpi);
-
-	ViewportAddKdtreeSigns(&_vd.dpi);
+	const auto *main_window = UseModernUILayout() ? FindWindowById(WindowClass::MainWindow, 0) : nullptr;
+	const bool main_map = main_window != nullptr && main_window->viewport.get() == &vp;
+	ViewportAddLandscape(main_map && IsModernMapLayerHidden(ModernMapLayer::Roads), main_map && IsModernMapLayerHidden(ModernMapLayer::Rails));
+	if (!main_map || !IsModernMapLayerHidden(ModernMapLayer::Vehicles)) ViewportAddVehicles(&_vd.dpi);
+	if (!main_map || !IsModernMapLayerHidden(ModernMapLayer::Labels)) ViewportAddKdtreeSigns(&_vd.dpi);
 
 	DrawTextEffects(&_vd.dpi);
 
@@ -1878,6 +1894,28 @@ void ViewportDoDraw(const Viewport &vp, int left, int top, int right, int bottom
 	_vd.child_screen_sprites_to_draw.clear();
 }
 
+/** Mark scheduled station destinations in the main viewport. */
+static void DrawTransportLineStops(const Viewport &vp, const OrderList &line)
+{
+	const PixelColour colour = GetColourGradient(line.line_colour, Shade::Lightest);
+	const int radius = ScaleGUITrad(5);
+	for (const Order &order : line.GetOrders()) {
+		if (!order.IsType(OT_GOTO_STATION)) continue;
+		const TileIndex tile = order.GetLocation(line.line_type);
+		if (!IsValidTile(tile)) continue;
+		const int tx = TileX(tile) * TILE_SIZE + TILE_SIZE / 2;
+		const int ty = TileY(tile) * TILE_SIZE + TILE_SIZE / 2;
+		const Point pos = RemapCoords(tx, ty, GetSlopePixelZ(tx, ty));
+		const int x = vp.left + UnScaleByZoom(pos.x - vp.virtual_left, vp.zoom);
+		const int y = vp.top + UnScaleByZoom(pos.y - vp.virtual_top, vp.zoom) - radius * 3;
+		if (x < _cur_dpi->left - radius || x >= _cur_dpi->left + _cur_dpi->width + radius ||
+				y < _cur_dpi->top - radius || y >= _cur_dpi->top + _cur_dpi->height + radius) continue;
+		GfxFillRect(x - radius, y - radius, x + radius, y + radius, PC_BLACK);
+		GfxFillRect(x - radius + 1, y - radius + 1, x + radius - 1, y + radius - 1, colour);
+		GfxDrawLine(x, y + radius, x, y + 3 * radius, colour, 2);
+	}
+}
+
 static inline void ViewportDraw(const Viewport &vp, int left, int top, int right, int bottom)
 {
 	if (right <= vp.left || bottom <= vp.top) return;
@@ -1913,6 +1951,17 @@ void Window::DrawViewport() const
 	dpi->top += this->top;
 
 	ViewportDraw(*this->viewport, dpi->left, dpi->top, dpi->left + dpi->width, dpi->top + dpi->height);
+	if (this->window_class == WindowClass::MainWindow && UseModernUILayout()) {
+		DrawPixelInfo clipped;
+		const auto &vp = *this->viewport;
+		const auto *line = OrderList::GetIfValid(GetHighlightedTransportLine());
+		if (line != nullptr && FillDrawPixelInfo(&clipped, vp.left, vp.top, vp.width, vp.height)) {
+			clipped.left += vp.left;
+			clipped.top += vp.top;
+			AutoRestoreBackup clip(_cur_dpi, &clipped);
+			DrawTransportLineStops(vp, *line);
+		}
+	}
 
 	dpi->left -= this->left;
 	dpi->top -= this->top;

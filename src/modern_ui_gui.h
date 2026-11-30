@@ -18,6 +18,10 @@ enum class ModernUIArea : uint8_t {
 	Home, Lines, Fleet, Construction, Towns, Industries, Finances, Alerts, Settings, End,
 };
 
+enum class ModernMapLayer : uint8_t { Roads, Rails, Vehicles, Labels };
+
+bool IsModernMapLayerHidden(ModernMapLayer layer);
+void ShowModernMapLayers();
 bool UseModernUILayout();
 void StartModernUILayout();
 void ShowModernNavigation();

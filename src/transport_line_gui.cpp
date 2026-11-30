@@ -20,6 +20,7 @@
 #include "viewport_type.h"
 #include "tilehighlight_func.h"
 #include "vehicle_func.h"
+#include "vehicle_gui.h"
 #include "zoom_func.h"
 #include "gui.h"
 #include "order_cmd.h"
@@ -47,6 +48,7 @@
 namespace {
 
 using LineAction = TransportLineAction;
+OrderListID highlighted_line = OrderListID::Invalid();
 
 constexpr std::array line_types{
 	STR_LINES_TRAIN, STR_LINES_TRUCK, STR_LINES_BUS, STR_LINES_SHIP, STR_LINES_AIR,
@@ -66,7 +68,7 @@ const OrderList *LocalLine(OrderListID id)
 enum LineWidget : WidgetID {
 	LW_FILTER, LW_SORT, LW_SEARCH, LW_CREATE, LW_IMPORT, LW_LINES, LW_LINE_SCROLL,
 	LW_INFO, LW_RENAME, LW_COLOUR, LW_DELETE, LW_ASSIGN, LW_DETACH,
-	LW_ROUTE, LW_ROUTE_SCROLL, LW_ORDERS, LW_MAP, LW_REMOVE, LW_UP, LW_DOWN, LW_LOCATE, LW_LOAD, LW_UNLOAD, LW_DIAGRAM,
+	LW_ROUTE, LW_ROUTE_SCROLL, LW_ORDERS, LW_MAP, LW_REMOVE, LW_UP, LW_DOWN, LW_LOCATE, LW_LOAD, LW_UNLOAD, LW_DIAGRAM, LW_HIGHLIGHT, LW_PICK_HINT, LW_FLEET, LW_FLEET_SCROLL,
 };
 
 constexpr std::initializer_list<NWidgetPart> line_widgets{
@@ -77,14 +79,21 @@ constexpr std::initializer_list<NWidgetPart> line_widgets{
 	NWidget(NWID_HORIZONTAL),
 		NWidget(WWT_DROPDOWN, Colours::Grey, LW_FILTER), SetMinimalSize(95, 17), SetFill(1, 0), SetResize(1, 0),
 		NWidget(WWT_DROPDOWN, Colours::Grey, LW_SORT), SetMinimalSize(110, 17), SetFill(1, 0), SetResize(1, 0),
-		NWidget(WWT_PUSHTXTBTN, Colours::Grey, LW_SEARCH), SetStringTip(STR_LINES_SEARCH), SetFill(1, 0), SetResize(1, 0),
-		NWidget(WWT_DROPDOWN, Colours::Grey, LW_CREATE), SetMinimalSize(97, 17), SetStringTip(STR_LINES_CREATE), SetFill(1, 0), SetResize(1, 0),
+		NWidget(WWT_PUSHTXTBTN, Colours::Grey, LW_SEARCH), SetStringTip(STR_LINES_SEARCH), SetFill(1, 0), SetResize(1, 0), SetPadding(0, 4, 0, 2),
+		NWidget(WWT_PUSHTXTBTN, Colours::Grey, LW_CREATE), SetMinimalSize(97, 17), SetStringTip(STR_TERRITORY_CREATE), SetFill(1, 0), SetResize(1, 0),
 		NWidget(WWT_DROPDOWN, Colours::Grey, LW_IMPORT), SetMinimalSize(95, 17), SetStringTip(STR_LINES_IMPORT), SetFill(1, 0), SetResize(1, 0),
 	EndContainer(),
+	NWidget(WWT_LABEL, Colours::Invalid), SetStringTip(STR_TERRITORY_LINE_HEADER), SetFill(1, 0),
 	NWidget(NWID_HORIZONTAL),
-		NWidget(WWT_PANEL, Colours::Grey, LW_LINES), SetMinimalSize(525, 99), SetFill(1, 1), SetResize(1, 1),
+		NWidget(WWT_PANEL, Colours::Grey, LW_LINES), SetMinimalSize(572, 72), SetFill(1, 1), SetResize(1, 1),
 			SetScrollbar(LW_LINE_SCROLL), EndContainer(),
 		NWidget(NWID_VSCROLLBAR, Colours::Grey, LW_LINE_SCROLL),
+	EndContainer(),
+	NWidget(WWT_LABEL, Colours::Invalid), SetStringTip(STR_TERRITORY_FLEET_HEADER), SetFill(1, 0),
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_PANEL, Colours::Grey, LW_FLEET), SetMinimalSize(1, 35), SetFill(1, 0), SetResize(1, 0),
+			SetScrollbar(LW_FLEET_SCROLL), EndContainer(),
+		NWidget(NWID_VSCROLLBAR, Colours::Grey, LW_FLEET_SCROLL),
 	EndContainer(),
 	NWidget(WWT_PANEL, Colours::Grey, LW_INFO), SetMinimalSize(1, 47), SetFill(1, 0), SetResize(1, 0), EndContainer(),
 	NWidget(NWID_HORIZONTAL, NWidContainerFlag::EqualSize),
@@ -94,6 +103,7 @@ constexpr std::initializer_list<NWidgetPart> line_widgets{
 		NWidget(WWT_DROPDOWN, Colours::Grey, LW_ASSIGN), SetStringTip(STR_LINES_ASSIGN), SetFill(1, 0), SetResize(1, 0),
 		NWidget(WWT_DROPDOWN, Colours::Grey, LW_DETACH), SetStringTip(STR_LINES_DETACH), SetFill(1, 0), SetResize(1, 0),
 	EndContainer(),
+	NWidget(WWT_LABEL, Colours::Invalid), SetStringTip(STR_TERRITORY_ROUTE_HEADER), SetFill(1, 0),
 	NWidget(NWID_HORIZONTAL),
 		NWidget(WWT_PANEL, Colours::Grey, LW_ROUTE), SetMinimalSize(1, 78), SetFill(1, 1), SetResize(1, 1),
 			SetScrollbar(LW_ROUTE_SCROLL), EndContainer(),
@@ -106,13 +116,15 @@ constexpr std::initializer_list<NWidgetPart> line_widgets{
 	NWidget(WWT_PANEL, Colours::Grey, LW_DIAGRAM), SetMinimalSize(1, 62), SetFill(1, 0), SetResize(1, 0), EndContainer(),
 	NWidget(NWID_HORIZONTAL),
 		NWidget(WWT_PUSHTXTBTN, Colours::Grey, LW_ORDERS), SetStringTip(STR_LINES_NATIVE_ORDERS), SetFill(1, 0), SetResize(1, 0),
-		NWidget(WWT_PUSHTXTBTN, Colours::Grey, LW_MAP), SetStringTip(STR_LINES_ADD_STATION), SetFill(1, 0), SetResize(1, 0),
+		NWidget(WWT_TEXTBTN, Colours::Grey, LW_MAP), SetStringTip(STR_LINES_ADD_STATION), SetFill(1, 0), SetResize(1, 0),
 		NWidget(WWT_PUSHTXTBTN, Colours::Grey, LW_REMOVE), SetStringTip(STR_LINES_REMOVE_STOP), SetFill(1, 0), SetResize(1, 0),
 		NWidget(WWT_PUSHTXTBTN, Colours::Grey, LW_UP), SetStringTip(STR_LINES_UP), SetFill(1, 0), SetResize(1, 0),
 		NWidget(WWT_PUSHTXTBTN, Colours::Grey, LW_DOWN), SetStringTip(STR_LINES_DOWN), SetFill(1, 0), SetResize(1, 0),
+		NWidget(WWT_PUSHTXTBTN, Colours::Grey, LW_HIGHLIGHT), SetStringTip(STR_TERRITORY_LINE_MARK), SetFill(1, 0), SetResize(1, 0),
 		NWidget(WWT_PUSHTXTBTN, Colours::Grey, LW_LOCATE), SetStringTip(STR_OPERATIONS_LOCATE), SetFill(1, 0), SetResize(1, 0),
 		NWidget(WWT_RESIZEBOX, Colours::Grey),
 	EndContainer(),
+	NWidget(WWT_LABEL, Colours::Invalid, LW_PICK_HINT), SetMinimalSize(1, 13), SetStringTip(STR_TERRITORY_PICK), SetFill(1, 0),
 };
 
 WindowDesc lines_desc(WindowPosition::Automatic, {}, 0, 0, WindowClass::TransportLines, WindowClass::None, {}, line_widgets);
@@ -120,7 +132,9 @@ WindowDesc lines_desc(WindowPosition::Automatic, {}, 0, 0, WindowClass::Transpor
 class TransportLinesWindow : public Window {
 	Scrollbar *line_scroll;
 	Scrollbar *route_scroll;
+	Scrollbar *fleet_scroll;
 	std::vector<OrderListID> lines;
+	std::vector<VehicleID> assigned;
 	OrderListID selected = OrderListID::Invalid();
 	VehicleOrderID stop = INVALID_VEH_ORDER_ID;
 	CompanyID company = _local_company;
@@ -148,6 +162,7 @@ class TransportLinesWindow : public Window {
 			uint16_t value = 0, uint16_t extra = 0, const std::string &name = {})
 	{
 		Command<Commands::ManageTransportLine>::Post(STR_LINES_COMMAND_ERROR, action, line, vehicle, value, extra, name);
+		if (line != OrderListID::Invalid() && line == GetHighlightedTransportLine()) MarkWholeScreenDirty();
 		this->RefreshList();
 	}
 
@@ -161,8 +176,10 @@ class TransportLinesWindow : public Window {
 		const bool has_stop = this->stop != INVALID_VEH_ORDER_ID;
 		this->route_scroll->SetCount(count);
 		this->metrics = {};
+		this->assigned.clear();
 		if (line != nullptr) {
 			for (const Vehicle *v = line->GetFirstSharedVehicle(); v != nullptr; v = v->NextShared()) {
+				this->assigned.push_back(v->index);
 				if (!v->vehstatus.Any({VehState::Stopped, VehState::Crashed}) && !v->IsChainInDepot()) ++this->metrics.active;
 				this->metrics.current += v->GetDisplayProfitThisYear();
 				this->metrics.previous += v->GetDisplayProfitLastYear();
@@ -171,8 +188,9 @@ class TransportLinesWindow : public Window {
 			this->metrics.inactive = line->GetNumVehicles() - this->metrics.active;
 			this->metrics.alerts = GetPendingTransportLineAlerts(line->index);
 		}
+		this->fleet_scroll->SetCount(this->assigned.size());
 		this->SetWidgetsDisabledState(!own, LW_CREATE, LW_IMPORT);
-		this->SetWidgetsDisabledState(!has_line, LW_RENAME, LW_COLOUR, LW_DELETE, LW_ASSIGN, LW_MAP);
+		this->SetWidgetsDisabledState(!has_line, LW_RENAME, LW_COLOUR, LW_DELETE, LW_ASSIGN, LW_MAP, LW_HIGHLIGHT);
 		this->SetWidgetsDisabledState(!has_line || line->GetNumVehicles() == 0, LW_DETACH, LW_ORDERS);
 		this->SetWidgetsDisabledState(!has_stop, LW_REMOVE);
 		this->SetWidgetsDisabledState(!has_stop || !line->GetOrderAt(this->stop)->IsType(OT_GOTO_STATION) ||
@@ -243,6 +261,7 @@ public:
 		this->CreateNestedTree();
 		this->line_scroll = this->GetScrollbar(LW_LINE_SCROLL);
 		this->route_scroll = this->GetScrollbar(LW_ROUTE_SCROLL);
+		this->fleet_scroll = this->GetScrollbar(LW_FLEET_SCROLL);
 		this->FinishInitNested(number);
 		this->RefreshList();
 	}
@@ -259,14 +278,25 @@ public:
 		if (it != this->lines.end()) this->line_scroll->ScrollTowards(std::distance(this->lines.begin(), it));
 	}
 
+	void OnPaint() override
+	{
+		GfxFillRect(0, 0, this->width - 1, this->height - 1, UITheme::Background);
+		this->DrawWidgets();
+	}
+
 	void OnResize() override
 	{
 		this->line_scroll->SetCapacity(this->GetWidget<NWidgetBase>(LW_LINES)->GetCurrentRect().Height() / this->RowHeight());
 		this->route_scroll->SetCapacity(this->GetWidget<NWidgetBase>(LW_ROUTE)->GetCurrentRect().Height() / this->RowHeight());
+		this->fleet_scroll->SetCapacity(this->GetWidget<NWidgetBase>(LW_FLEET)->GetCurrentRect().Height() / this->RowHeight());
 	}
 
 	std::string GetWidgetString(WidgetID widget, StringID str) const override
 	{
+		if (widget == LW_PICK_HINT && !this->IsWidgetLowered(LW_MAP)) return {};
+		if (widget == LW_HIGHLIGHT && this->selected == GetHighlightedTransportLine() && this->selected != OrderListID::Invalid()) {
+			return GetString(STR_TERRITORY_LINE_UNMARK);
+		}
 		if (widget == LW_FILTER) return GetString(this->filter == 0 ? STR_LINES_ALL_TYPES : line_types[this->filter - 1]);
 		if (widget == LW_SORT) return GetString(this->sort == 0 ? STR_LINES_SORT_NAME : STR_LINES_SORT_VEHICLES);
 		return this->Window::GetWidgetString(widget, str);
@@ -279,7 +309,7 @@ public:
 		const auto text = [](const Rect &area) { return area.Shrink(ScaleGUITrad(5), 0).CentreToHeight(GetCharacterHeight(FontSize::Normal)); };
 		if (widget == LW_LINES) {
 			if (this->lines.empty()) {
-				DrawString(text(row), STR_LINES_NONE, UITheme::Text(UITheme::Muted));
+				DrawString(text(row), this->filter == 0 && this->search.empty() ? STR_TERRITORY_EMPTY : STR_LINES_NONE, UITheme::Text(UITheme::Muted));
 				return;
 			}
 			const auto [first, last] = this->line_scroll->GetVisibleRangeIterators(this->lines);
@@ -291,6 +321,16 @@ public:
 				const auto stops = std::ranges::count_if(candidate->GetOrders(), [](const Order &order) { return order.IsType(OT_GOTO_STATION); });
 				DrawString(text(row), GetString(STR_LINES_ROW, candidate->line_name, line_types[LineTypeIndex(candidate->line_type, candidate->line_bus)],
 						candidate->GetNumVehicles(), stops), UITheme::Text());
+			}
+		}
+		if (widget == LW_FLEET && line != nullptr) {
+			if (this->assigned.empty()) DrawString(text(row), STR_LINES_NO_VEHICLES, UITheme::Text(UITheme::Muted));
+			const auto [first, last] = this->fleet_scroll->GetVisibleRangeIterators(this->assigned);
+			for (auto it = first; it != last; ++it, row = row.Translate(0, this->RowHeight())) {
+				const auto *v = Vehicle::GetIfValid(*it);
+				if (v == nullptr || v->orders != line) continue;
+				UITheme::DrawListRow(row, false);
+				DrawString(text(row), GetString(STR_VEHICLE_NAME, v->index), UITheme::Text());
 			}
 		}
 		if (widget == LW_INFO && line != nullptr) {
@@ -417,6 +457,14 @@ public:
 				if (click_count > 1 && line != nullptr && line->GetFirstSharedVehicle() != nullptr) ShowOrdersWindow(line->GetFirstSharedVehicle());
 				break;
 			}
+			case LW_FLEET: {
+				if (line == nullptr) break;
+				const auto it = this->fleet_scroll->GetScrolledItemFromWidget(this->assigned, pt.y, this, widget, 0, this->RowHeight());
+				if (it == this->assigned.end()) break;
+				const auto *v = Vehicle::GetIfValid(*it);
+				if (v != nullptr && v->orders == line) ShowVehicleViewWindow(v);
+				break;
+			}
 			case LW_ROUTE: {
 				if (line == nullptr) break;
 				const auto y = this->GetWidget<NWidgetBase>(widget)->GetCurrentRect().top;
@@ -488,11 +536,18 @@ public:
 							if (!yes) return;
 							auto *self = static_cast<TransportLinesWindow *>(parent);
 							if (self == nullptr || self->company != _local_company) return;
+							if (self->pending_line == highlighted_line) ClearHighlightedTransportLine();
 							self->Post(LineAction::Delete, self->pending_line);
 						});
 				break;
 			case LW_ORDERS:
 				if (line != nullptr && line->GetFirstSharedVehicle() != nullptr) ShowOrdersWindow(line->GetFirstSharedVehicle());
+				break;
+			case LW_HIGHLIGHT:
+				if (line != nullptr) {
+					highlighted_line = highlighted_line == line->index ? OrderListID::Invalid() : line->index;
+					MarkWholeScreenDirty();
+				}
 				break;
 			case LW_MAP:
 				if (line != nullptr) {
@@ -500,6 +555,7 @@ public:
 					SetObjectToPlaceWnd(ANIMCURSOR_PICKSTATION, PAL_NONE, HT_RECT, this);
 					this->LowerWidget(LW_MAP);
 					this->SetWidgetDirty(LW_MAP);
+					this->SetWidgetDirty(LW_PICK_HINT);
 				}
 				break;
 			case LW_REMOVE:
@@ -550,6 +606,7 @@ public:
 	{
 		this->RaiseWidget(LW_MAP);
 		this->SetWidgetDirty(LW_MAP);
+		this->SetWidgetDirty(LW_PICK_HINT);
 	}
 
 	void OnRealtimeTick(uint delta_ms) override
@@ -570,4 +627,17 @@ void ShowTransportLines(OrderListID selected)
 {
 	auto *window = AllocateWindowDescFront<TransportLinesWindow, true>(lines_desc, 0);
 	if (window != nullptr && selected != OrderListID::Invalid()) window->Select(selected);
+}
+
+
+OrderListID GetHighlightedTransportLine()
+{
+	return LocalLine(highlighted_line) != nullptr ? highlighted_line : OrderListID::Invalid();
+}
+
+void ClearHighlightedTransportLine()
+{
+	if (highlighted_line == OrderListID::Invalid()) return;
+	highlighted_line = OrderListID::Invalid();
+	MarkWholeScreenDirty();
 }

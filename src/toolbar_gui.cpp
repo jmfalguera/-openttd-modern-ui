@@ -2044,6 +2044,7 @@ enum ModernToolbarWidgets : WidgetID {
 	WID_MT_BALANCE,
 	WID_MT_HISTORY,
 	WID_MT_CONTEXT,
+	WID_MT_LAYERS,
 };
 
 static void DrawModernToolbarIcon(const Rect &r, SpriteID sprite, bool active, bool disabled)
@@ -2113,6 +2114,7 @@ struct MainToolbarWindow : Window {
 				DrawModernToolbarIcon(r, SPR_IMG_MESSAGES, false, false);
 				if (HasStatusBarNewsReminder()) GfxFillRect(r.WithWidth(ScaleGUITrad(4), true).WithHeight(ScaleGUITrad(4)), UITheme::Alert);
 				break;
+			case WID_MT_LAYERS: DrawModernToolbarIcon(r, SPR_IMG_SMALLMAP, FindWindowById(WindowClass::ModernLayers, 0) != nullptr, false); break;
 			case WID_MT_CONTEXT: DrawModernToolbarIcon(r, SPR_IMG_SWITCH_TOOLBAR, IsModernContextOpen(), false); break;
 		}
 	}
@@ -2143,6 +2145,7 @@ struct MainToolbarWindow : Window {
 				return;
 			case WID_MT_HISTORY: ShowMessageHistory(); return;
 			case WID_MT_CONTEXT: ToggleModernContext(); return;
+			case WID_MT_LAYERS: ShowModernMapLayers(); return;
 			case WID_MT_DATE: return;
 			default:
 				if (!this->IsWidgetDisabled(widget)) _toolbar_button_procs[widget](this);
@@ -2413,6 +2416,7 @@ static constexpr std::initializer_list<NWidgetPart> modern_toolbar_widgets = {
 		NWidget(WWT_EMPTY, Colours::Invalid, WID_TN_ZOOM_IN), SetMinimalSize(27, 24), SetToolTip(STR_TOOLBAR_TOOLTIP_ZOOM_THE_VIEW_IN),
 		NWidget(WWT_EMPTY, Colours::Invalid, WID_TN_ZOOM_OUT), SetMinimalSize(27, 24), SetToolTip(STR_TOOLBAR_TOOLTIP_ZOOM_THE_VIEW_OUT),
 		NWidget(WWT_EMPTY, Colours::Invalid, WID_MT_HISTORY), SetMinimalSize(27, 24), SetToolTip(STR_MODERN_UI_HISTORY),
+		NWidget(WWT_EMPTY, Colours::Invalid, WID_MT_LAYERS), SetMinimalSize(27, 24), SetToolTip(STR_TERRITORY_LAYERS),
 		NWidget(WWT_EMPTY, Colours::Invalid, WID_MT_CONTEXT), SetMinimalSize(27, 24), SetToolTip(STR_MODERN_UI_PANEL),
 	EndContainer(),
 };
