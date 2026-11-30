@@ -271,6 +271,12 @@ void AfterLoadVehiclesPhase1(bool part_of_load)
 		if (v->IsGroundVehicle()) v->GetGroundVehicleCache()->first_engine = EngineID::Invalid();
 	}
 
+	if (part_of_load) {
+		for (OrderList *list : OrderList::Iterate()) {
+			if (list->IsTransportLine()) list->Initialize(nullptr);
+		}
+	}
+
 	/* AfterLoadVehicles may also be called in case of NewGRF reload, in this
 	 * case we may not convert orders again. */
 	if (part_of_load) {
@@ -321,6 +327,30 @@ void AfterLoadVehiclesPhase1(bool part_of_load)
 		if (v->Next() == nullptr) {
 			for (Vehicle *u = v; u != nullptr; u = u->Previous()) {
 				u->last = v;
+			}
+		}
+	}
+
+	if (part_of_load && !IsSavegameVersionBefore(SaveLoadVersion::ModernTransportLines)) {
+		for (const OrderList *line : OrderList::Iterate()) {
+			if (!line->IsTransportLine()) continue;
+			if (!Company::IsValidID(line->line_owner) || !IsCompanyBuildableVehicleType(line->line_type) ||
+					line->line_colour >= Colours::End || line->GetOrders().size() > MAX_VEH_ORDER_ID) {
+				SlErrorCorrupt("Invalid transport line metadata");
+			}
+			for (const Vehicle *v = line->GetFirstSharedVehicle(); v != nullptr; v = v->NextShared()) {
+				if (v->orders != line || v->owner != line->line_owner || v->type != line->line_type) {
+					SlErrorCorrupt("Invalid transport line membership");
+				}
+			}
+			for (const Order &order : line->GetOrders()) {
+				if (order.IsType(OT_CONDITIONAL) && order.GetConditionSkipToOrder() >= line->GetNumOrders()) {
+					SlErrorCorrupt("Invalid transport line conditional target");
+				}
+				if (order.IsGotoOrder() && order.GetLocation(line->line_type) == INVALID_TILE &&
+						!(order.IsType(OT_GOTO_DEPOT) && order.GetDepotActionType().Test(OrderDepotActionFlag::NearestDepot))) {
+					SlErrorCorrupt("Invalid transport line destination");
+				}
 			}
 		}
 	}

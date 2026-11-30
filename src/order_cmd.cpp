@@ -11,8 +11,10 @@
 #include "debug.h"
 #include "command_func.h"
 #include "company_func.h"
+#include "company_base.h"
 #include "news_func.h"
 #include "strings_func.h"
+#include "string_func.h"
 #include "timetable.h"
 #include "vehicle_func.h"
 #include "vehicle_gui.h"
@@ -255,7 +257,8 @@ void OrderList::Initialize(Vehicle *v)
 	this->first_shared = v;
 
 	this->num_manual_orders = 0;
-	this->num_vehicles = 1;
+	this->num_vehicles = v != nullptr ? 1 : 0;
+	this->total_duration = 0;
 	this->timetable_duration = 0;
 
 	for (const Order &o : this->orders) {
@@ -264,6 +267,8 @@ void OrderList::Initialize(Vehicle *v)
 	}
 
 	this->RecalculateTimetableDuration();
+
+	if (v == nullptr) return;
 
 	for (Vehicle *u = this->first_shared->PreviousShared(); u != nullptr; u = u->PreviousShared()) {
 		++this->num_vehicles;
@@ -562,16 +567,30 @@ static void DeleteOrderWarnings(const Vehicle *v)
  */
 TileIndex Order::GetLocation(const Vehicle *v, bool airport) const
 {
+	return this->GetLocation(v->type, airport);
+}
+
+TileIndex Order::GetLocation(VehicleType type, bool airport) const
+{
 	switch (this->GetType()) {
 		case OT_GOTO_WAYPOINT:
 		case OT_GOTO_STATION:
 		case OT_IMPLICIT:
-			if (airport && v->type == VehicleType::Aircraft) return Station::Get(this->GetDestination().ToStationID())->airport.tile;
-			return BaseStation::Get(this->GetDestination().ToStationID())->xy;
+			if (airport && type == VehicleType::Aircraft) {
+				const auto *station = Station::GetIfValid(this->GetDestination().ToStationID());
+				return station != nullptr ? station->airport.tile : INVALID_TILE;
+			}
+			if (const auto *station = BaseStation::GetIfValid(this->GetDestination().ToStationID()); station != nullptr) return station->xy;
+			return INVALID_TILE;
 
 		case OT_GOTO_DEPOT:
 			if (this->GetDestination() == DepotID::Invalid()) return INVALID_TILE;
-			return (v->type == VehicleType::Aircraft) ? Station::Get(this->GetDestination().ToStationID())->xy : Depot::Get(this->GetDestination().ToDepotID())->xy;
+			if (type == VehicleType::Aircraft) {
+				const auto *station = Station::GetIfValid(this->GetDestination().ToStationID());
+				return station != nullptr ? station->xy : INVALID_TILE;
+			}
+			if (const auto *depot = Depot::GetIfValid(this->GetDestination().ToDepotID()); depot != nullptr) return depot->xy;
+			return INVALID_TILE;
 
 		default:
 			return INVALID_TILE;
@@ -587,26 +606,31 @@ TileIndex Order::GetLocation(const Vehicle *v, bool airport) const
  * @param conditional_depth Internal param for resolving conditional orders.
  * @return Maximum distance between the two orders.
  */
-uint GetOrderDistance(VehicleOrderID prev, VehicleOrderID cur, const Vehicle *v, int conditional_depth)
+static uint GetScheduleDistance(VehicleOrderID prev, VehicleOrderID cur, const OrderList &orderlist, VehicleType type, int conditional_depth)
 {
-	assert(v->orders != nullptr);
-	const OrderList &orderlist = *v->orders;
 	auto orders = orderlist.GetOrders();
+	if (cur >= orders.size()) return 0;
 
 	if (orders[cur].IsType(OT_CONDITIONAL)) {
-		if (conditional_depth > v->GetNumOrders()) return 0;
+		if (conditional_depth > orderlist.GetNumOrders()) return 0;
 
 		conditional_depth++;
 
-		int dist1 = GetOrderDistance(prev, orders[cur].GetConditionSkipToOrder(), v, conditional_depth);
-		int dist2 = GetOrderDistance(prev, orderlist.GetNext(cur), v, conditional_depth);
+		int dist1 = GetScheduleDistance(prev, orders[cur].GetConditionSkipToOrder(), orderlist, type, conditional_depth);
+		int dist2 = GetScheduleDistance(prev, orderlist.GetNext(cur), orderlist, type, conditional_depth);
 		return std::max(dist1, dist2);
 	}
 
-	TileIndex prev_tile = orders[prev].GetLocation(v, true);
-	TileIndex cur_tile = orders[cur].GetLocation(v, true);
+	TileIndex prev_tile = orders[prev].GetLocation(type, true);
+	TileIndex cur_tile = orders[cur].GetLocation(type, true);
 	if (prev_tile == INVALID_TILE || cur_tile == INVALID_TILE) return 0;
-	return v->type == VehicleType::Aircraft ? DistanceSquare(prev_tile, cur_tile) : DistanceManhattan(prev_tile, cur_tile);
+	return type == VehicleType::Aircraft ? DistanceSquare(prev_tile, cur_tile) : DistanceManhattan(prev_tile, cur_tile);
+}
+
+uint GetOrderDistance(VehicleOrderID prev, VehicleOrderID cur, const Vehicle *v, int conditional_depth)
+{
+	assert(v->orders != nullptr);
+	return GetScheduleDistance(prev, cur, *v->orders, v->type, conditional_depth);
 }
 
 /**
@@ -969,6 +993,26 @@ static void CancelLoadingDueToDeletedOrder(Vehicle *v)
 	if (v->current_order.IsFullLoadOrder()) v->current_order.SetLoadType(OrderLoadType::LoadIfPossible);
 }
 
+/** Keep conditional targets valid after removing an order. */
+static void UpdateConditionsAfterDeletion(OrderList &list, VehicleOrderID sel_ord)
+{
+	/* As we delete an order, the order to skip to will be 'wrong'. */
+	VehicleOrderID cur_order_id = 0;
+	for (Order &order : list.GetOrders()) {
+		if (order.IsType(OT_CONDITIONAL)) {
+			VehicleOrderID order_id = order.GetConditionSkipToOrder();
+			if (order_id >= sel_ord) {
+				order_id = std::max(order_id - 1, 0);
+			}
+			if (order_id == cur_order_id) {
+				order_id = (order_id + 1) % list.GetNumOrders();
+			}
+			order.SetConditionSkipToOrder(order_id);
+		}
+		cur_order_id++;
+	}
+}
+
 /**
  * Delete an order but skip the parameter validation.
  * @param v       The vehicle to delete the order from.
@@ -1012,21 +1056,7 @@ void DeleteOrder(Vehicle *v, VehicleOrderID sel_ord)
 		InvalidateVehicleOrder(u, sel_ord | (INVALID_VEH_ORDER_ID << 8));
 	}
 
-	/* As we delete an order, the order to skip to will be 'wrong'. */
-	VehicleOrderID cur_order_id = 0;
-	for (Order &order : v->Orders()) {
-		if (order.IsType(OT_CONDITIONAL)) {
-			VehicleOrderID order_id = order.GetConditionSkipToOrder();
-			if (order_id >= sel_ord) {
-				order_id = std::max(order_id - 1, 0);
-			}
-			if (order_id == cur_order_id) {
-				order_id = (order_id + 1) % v->GetNumOrders();
-			}
-			order.SetConditionSkipToOrder(order_id);
-		}
-		cur_order_id++;
-	}
+	UpdateConditionsAfterDeletion(*v->orders, sel_ord);
 
 	InvalidateWindowClassesData(GetWindowClassForVehicleType(v->type), 0);
 }
@@ -1064,6 +1094,26 @@ CommandCost CmdSkipToOrder(DoCommandFlags flags, VehicleID veh_id, VehicleOrderI
 	}
 
 	return CommandCost();
+}
+
+/** Remap conditional targets along with the moved orders. */
+static void UpdateConditionsAfterMove(OrderList &list, VehicleOrderID moving_order, VehicleOrderID target_order)
+{
+	/* As we move an order, the order to skip to will be 'wrong'. */
+	for (Order &order : list.GetOrders()) {
+		if (order.IsType(OT_CONDITIONAL)) {
+			VehicleOrderID order_id = order.GetConditionSkipToOrder();
+			if (order_id == moving_order) {
+				order_id = target_order;
+			} else if (order_id > moving_order && order_id <= target_order) {
+				order_id--;
+			} else if (order_id < moving_order && order_id >= target_order) {
+				order_id++;
+			}
+			order.SetConditionSkipToOrder(order_id);
+		}
+	}
+
 }
 
 /**
@@ -1141,22 +1191,8 @@ CommandCost CmdMoveOrder(DoCommandFlags flags, VehicleID veh, VehicleOrderID mov
 			InvalidateVehicleOrder(u, moving_order | (target_order << 8));
 		}
 
-		/* As we move an order, the order to skip to will be 'wrong'. */
-		for (Order &order : v->Orders()) {
-			if (order.IsType(OT_CONDITIONAL)) {
-				VehicleOrderID order_id = order.GetConditionSkipToOrder();
-				if (order_id == moving_order) {
-					order_id = target_order;
-				} else if (order_id > moving_order && order_id <= target_order) {
-					order_id--;
-				} else if (order_id < moving_order && order_id >= target_order) {
-					order_id++;
-				}
-				order.SetConditionSkipToOrder(order_id);
-			}
-		}
+		UpdateConditionsAfterMove(*v->orders, moving_order, target_order);
 
-		/* Make sure to rebuild the whole list */
 		InvalidateWindowClassesData(GetWindowClassForVehicleType(v->type), 0);
 	}
 
@@ -1468,12 +1504,9 @@ CommandCost CmdModifyOrder(DoCommandFlags flags, VehicleID veh, VehicleOrderID s
  * @param v_order Vehicle currently holding the order list.
  * @return True if the aircraft has enough range for the orders, false otherwise.
  */
-static bool CheckAircraftOrderDistance(const Aircraft *v_new, const Vehicle *v_order)
+static bool CheckAircraftScheduleDistance(const Aircraft *v_new, const OrderList &orderlist)
 {
 	if (v_new->acache.cached_max_range == 0) return true;
-	if (v_order->GetNumOrders() == 0) return true;
-
-	const OrderList &orderlist = *v_order->orders;
 	auto orders = orderlist.GetOrders();
 
 	/* Iterate over all orders to check the distance between all
@@ -1484,7 +1517,7 @@ static bool CheckAircraftOrderDistance(const Aircraft *v_new, const Vehicle *v_o
 			case OT_GOTO_DEPOT:
 			case OT_GOTO_WAYPOINT:
 				/* If we don't have a next order, we've reached the end and must check the first order instead. */
-				if (GetOrderDistance(cur, orderlist.GetNext(cur), v_order) > v_new->acache.cached_max_range_sqr) return false;
+				if (GetScheduleDistance(cur, orderlist.GetNext(cur), orderlist, VehicleType::Aircraft, 0) > v_new->acache.cached_max_range_sqr) return false;
 				break;
 
 			default: break;
@@ -1534,14 +1567,15 @@ CommandCost CmdCloneOrder(DoCommandFlags flags, CloneOptions action, VehicleID v
 				/* Allow copying unreachable destinations if they were already unreachable for the source.
 				 * This is basically to allow cloning / autorenewing / autoreplacing vehicles, while the stations
 				 * are temporarily invalid due to reconstruction. */
-				const Station *st = Station::Get(order.GetDestination().ToStationID());
+				const Station *st = Station::GetIfValid(order.GetDestination().ToStationID());
+				if (st == nullptr) return CMD_ERROR;
 				if (CanVehicleUseStation(src, st) && !CanVehicleUseStation(dst, st)) {
 					return CommandCost(STR_ERROR_CAN_T_COPY_SHARE_ORDER, GetVehicleCannotUseStationReason(dst, st));
 				}
 			}
 
 			/* Check for aircraft range limits. */
-			if (dst->type == VehicleType::Aircraft && !CheckAircraftOrderDistance(Aircraft::From(dst), src)) {
+			if (dst->type == VehicleType::Aircraft && src->orders != nullptr && !CheckAircraftScheduleDistance(Aircraft::From(dst), *src->orders)) {
 				return CommandCost(STR_ERROR_AIRCRAFT_NOT_ENOUGH_RANGE);
 			}
 
@@ -1588,7 +1622,7 @@ CommandCost CmdCloneOrder(DoCommandFlags flags, CloneOptions action, VehicleID v
 			}
 
 			/* Check for aircraft range limits. */
-			if (dst->type == VehicleType::Aircraft && !CheckAircraftOrderDistance(Aircraft::From(dst), src)) {
+			if (dst->type == VehicleType::Aircraft && src->orders != nullptr && !CheckAircraftScheduleDistance(Aircraft::From(dst), *src->orders)) {
 				return CommandCost(STR_ERROR_AIRCRAFT_NOT_ENOUGH_RANGE);
 			}
 
@@ -1625,6 +1659,214 @@ CommandCost CmdCloneOrder(DoCommandFlags flags, CloneOptions action, VehicleID v
 		}
 
 		case CO_UNSHARE: return DecloneOrder(dst, flags);
+		default: return CMD_ERROR;
+	}
+
+	return CommandCost();
+}
+
+/** Manage the persistent identity attached to one native shared order list. */
+CommandCost CmdManageTransportLine(DoCommandFlags flags, TransportLineAction action, OrderListID id,
+	VehicleID vehicle, uint16_t value, uint16_t extra, const std::string &name)
+{
+	if (!Company::IsValidID(_current_company)) return CMD_ERROR;
+	const bool execute = flags.Test(DoCommandFlag::Execute);
+	Vehicle *v = Vehicle::GetIfValid(vehicle);
+	const bool valid_vehicle = v != nullptr && IsCompanyBuildableVehicleType(v) && v->IsPrimaryVehicle() && v->owner == _current_company;
+	const bool valid_name = !name.empty() && Utf8StringLength(name) < 64;
+
+	if (action == TransportLineAction::Create || action == TransportLineAction::Adopt) {
+		if (!valid_name) return CMD_ERROR;
+		const bool adopt = action == TransportLineAction::Adopt;
+		if ((adopt && (!valid_vehicle || (v->orders != nullptr && v->orders->IsTransportLine()))) ||
+				(!adopt && (value >= to_underlying(VehicleType::CompanyEnd) || extra > 1))) return CMD_ERROR;
+
+		OrderList *line = adopt ? v->orders : nullptr;
+		if (line == nullptr && !OrderList::CanAllocateItem()) return CommandCost(STR_ERROR_NO_MORE_SPACE_FOR_ORDERS);
+		if (execute) {
+			if (line == nullptr) line = OrderList::Create(adopt ? v : nullptr);
+			if (adopt) v->orders = line;
+			line->line_name = name;
+			line->line_owner = _current_company;
+			line->line_type = adopt ? v->type : static_cast<VehicleType>(value);
+			line->line_bus = line->line_type == VehicleType::Road && (adopt ? RoadVehicle::From(v)->IsBus() : extra != 0);
+		}
+		return CommandCost();
+	}
+
+	OrderList *line = OrderList::GetIfValid(id);
+	if (line == nullptr || !line->IsTransportLine() || line->line_owner != _current_company) return CMD_ERROR;
+	Vehicle *first = line->GetFirstSharedVehicle();
+
+	switch (action) {
+		case TransportLineAction::Rename:
+			if (!valid_name) return CMD_ERROR;
+			if (execute) line->line_name = name;
+			break;
+
+		case TransportLineAction::Colour:
+			if (value >= to_underlying(Colours::End)) return CMD_ERROR;
+			if (execute) line->line_colour = static_cast<Colours>(value);
+			break;
+
+		case TransportLineAction::Delete:
+			if (execute) {
+				/* Keep the original shared list and all its vehicle links. */
+				if (first == nullptr) {
+					delete line;
+				} else {
+					line->line_name.clear();
+					line->line_owner = CompanyID::Invalid();
+				}
+			}
+			break;
+
+		case TransportLineAction::Assign: {
+			if (!valid_vehicle || v->type != line->line_type || v->orders == line) return CMD_ERROR;
+			if (v->type == VehicleType::Road && RoadVehicle::From(v)->IsBus() != line->line_bus) return CMD_ERROR;
+			/* Confirmation is explicit even when the network state changes during a dialog. */
+			if (v->GetNumOrders() != 0 && value != 1) return CMD_ERROR;
+			if (first != nullptr) return CmdCloneOrder(flags, CO_SHARE, vehicle, first->index);
+
+			for (const Order &order : line->GetOrders()) {
+				if (!OrderGoesToStation(v, order)) continue;
+				const Station *st = Station::GetIfValid(order.GetDestination().ToStationID());
+				if (st == nullptr || !CanVehicleUseStation(v, st)) return CMD_ERROR;
+			}
+			if (v->type == VehicleType::Aircraft && !CheckAircraftScheduleDistance(Aircraft::From(v), *line)) {
+				return CommandCost(STR_ERROR_AIRCRAFT_NOT_ENOUGH_RANGE);
+			}
+			if (execute) {
+				DeleteVehicleOrders(v);
+				v->orders = line;
+				line->Initialize(v);
+				InvalidateVehicleOrder(v, VIWD_REMOVE_ALL_ORDERS);
+				InvalidateWindowClassesData(GetWindowClassForVehicleType(v->type), 0);
+			}
+			break;
+		}
+
+		case TransportLineAction::Detach:
+			if (!valid_vehicle || v->orders != line) return CMD_ERROR;
+			if (!OrderList::CanAllocateItem()) return CommandCost(STR_ERROR_NO_MORE_SPACE_FOR_ORDERS);
+			if (execute) {
+				std::vector<Order> orders(line->GetOrders().begin(), line->GetOrders().end());
+				DeleteVehicleOrders(v, false, false);
+				v->orders = OrderList::Create(std::move(orders), v);
+				InvalidateVehicleOrder(v, VIWD_MODIFY_ORDERS);
+				InvalidateWindowClassesData(GetWindowClassForVehicleType(v->type), 0);
+			}
+			break;
+
+		case TransportLineAction::AppendDestination: {
+			if (line->GetNumOrders() >= MAX_VEH_ORDER_ID) return CMD_ERROR;
+			const auto type = line->line_type;
+			Order order;
+			switch (extra) {
+				case OT_GOTO_STATION: {
+					const Station *st = Station::GetIfValid(StationID(value));
+					if (st == nullptr || (st->owner != _current_company && st->owner != OWNER_NONE)) return CMD_ERROR;
+					const StationFacility facility = [&] {
+						switch (type) {
+							case VehicleType::Train: return StationFacility::Train;
+							case VehicleType::Road: return line->line_bus ? StationFacility::BusStop : StationFacility::TruckStop;
+							case VehicleType::Ship: return StationFacility::Dock;
+							default: return StationFacility::Airport;
+						}
+					}();
+					if (!st->facilities.Test(facility)) return CMD_ERROR;
+					order.MakeGoToStation(st->index);
+					break;
+				}
+				case OT_GOTO_WAYPOINT: {
+					const Waypoint *wp = Waypoint::GetIfValid(StationID(value));
+					if (wp == nullptr) return CMD_ERROR;
+					if (wp->owner != _current_company && !(type == VehicleType::Ship && wp->owner == OWNER_NONE)) return CMD_ERROR;
+					if (type == VehicleType::Aircraft) return CMD_ERROR;
+					if (type == VehicleType::Train && !wp->facilities.Test(StationFacility::Train)) return CMD_ERROR;
+					if (type == VehicleType::Road && !wp->facilities.Any({StationFacility::BusStop, StationFacility::TruckStop})) return CMD_ERROR;
+					if (type == VehicleType::Ship && !wp->facilities.Test(StationFacility::Dock)) return CMD_ERROR;
+					order.MakeGoToWaypoint(wp->index);
+					break;
+				}
+				case OT_GOTO_DEPOT: {
+					if (type == VehicleType::Aircraft) {
+						const Station *st = Station::GetIfValid(StationID(value));
+						if (st == nullptr || st->owner != _current_company || !st->airport.HasHangar()) return CMD_ERROR;
+					} else {
+						const Depot *depot = Depot::GetIfValid(DepotID(value));
+						if (depot == nullptr || GetTileOwner(depot->xy) != _current_company) return CMD_ERROR;
+						if (type == VehicleType::Train && !IsRailDepotTile(depot->xy)) return CMD_ERROR;
+						if (type == VehicleType::Road && !IsRoadDepotTile(depot->xy)) return CMD_ERROR;
+						if (type == VehicleType::Ship && !IsShipDepotTile(depot->xy)) return CMD_ERROR;
+					}
+					order.MakeGoToDepot(DestinationID(value), OrderDepotTypeFlag::PartOfOrders, {});
+					break;
+				}
+				default: return CMD_ERROR;
+			}
+			if (first != nullptr) return CmdInsertOrder(flags, first->index, line->GetNumOrders(), order);
+			if (execute) line->InsertOrderAt(std::move(order), line->GetNumOrders());
+			break;
+		}
+
+		case TransportLineAction::RemoveOrder:
+			if (value >= line->GetNumOrders()) return CMD_ERROR;
+			if (first != nullptr) return CmdDeleteOrder(flags, first->index, value);
+			if (execute) {
+				line->DeleteOrderAt(value);
+				UpdateConditionsAfterDeletion(*line, value);
+			}
+			break;
+
+		case TransportLineAction::MoveOrder:
+			if (value >= line->GetNumOrders() || extra >= line->GetNumOrders() || value == extra) return CMD_ERROR;
+			if (first != nullptr) return CmdMoveOrder(flags, first->index, value, extra);
+			if (execute) {
+				line->MoveOrder(value, extra);
+				UpdateConditionsAfterMove(*line, value, extra);
+			}
+			break;
+
+		case TransportLineAction::Load:
+		case TransportLineAction::Unload: {
+			Order *order = line->GetOrderAt(value);
+			if (order == nullptr || !order->IsType(OT_GOTO_STATION) || order->GetNonStopType().Test(OrderNonStopFlag::GoVia)) return CMD_ERROR;
+			const bool load = action == TransportLineAction::Load;
+			if (first != nullptr) return CmdModifyOrder(flags, first->index, value, load ? MOF_LOAD : MOF_UNLOAD, extra);
+			if (load) {
+				const auto type = static_cast<OrderLoadType>(extra);
+				if (extra > UINT8_MAX) return CMD_ERROR;
+				switch (type) {
+					case OrderLoadType::FullLoad:
+					case OrderLoadType::FullLoadAny:
+						if (std::ranges::any_of(line->GetOrders(), [](const Order &o) {
+							return o.IsType(OT_GOTO_DEPOT) && o.GetDepotActionType().Test(OrderDepotActionFlag::Unbunch);
+						})) return CMD_ERROR;
+						[[fallthrough]];
+					case OrderLoadType::LoadIfPossible:
+					case OrderLoadType::NoLoad: break;
+					default: return CMD_ERROR;
+				}
+				if (execute) {
+					order->SetLoadType(type);
+					if (type == OrderLoadType::NoLoad) order->SetRefit(CARGO_NO_REFIT);
+				}
+			} else {
+				const auto type = static_cast<OrderUnloadType>(extra);
+				if (extra > UINT8_MAX) return CMD_ERROR;
+				switch (type) {
+					case OrderUnloadType::UnloadIfPossible:
+					case OrderUnloadType::Unload:
+					case OrderUnloadType::Transfer:
+					case OrderUnloadType::NoUnload: break;
+					default: return CMD_ERROR;
+				}
+				if (execute) order->SetUnloadType(type);
+			}
+			break;
+		}
+
 		default: return CMD_ERROR;
 	}
 
@@ -1818,6 +2060,37 @@ void RemoveOrderFromAllVehicles(OrderType type, DestinationID destination, bool 
 		}
 	}
 
+	/* Empty lines have no vehicle through which to visit their schedule. */
+	for (OrderList *line : OrderList::Iterate()) {
+		if (!line->IsTransportLine() || line->GetNumVehicles() != 0) continue;
+		const bool aircraft = line->line_type == VehicleType::Aircraft;
+		for (VehicleOrderID i = 0; i < line->GetNumOrders();) {
+			Order *order = line->GetOrderAt(i);
+			OrderType order_type = order->GetType();
+			if (order_type == OT_GOTO_DEPOT && order->GetDepotActionType().Test(OrderDepotActionFlag::NearestDepot)) {
+				++i;
+				continue;
+			}
+			if (order_type == OT_IMPLICIT || (aircraft && order_type == OT_GOTO_DEPOT && !hangar)) order_type = OT_GOTO_STATION;
+			if (order_type != type || (hangar && !aircraft) || order->GetDestination() != destination) {
+				++i;
+				continue;
+			}
+			if (order->IsType(OT_IMPLICIT)) {
+				line->DeleteOrderAt(i);
+				UpdateConditionsAfterDeletion(*line, i);
+				continue;
+			}
+			const bool travel_timetabled = order->IsTravelTimetabled();
+			order->SetWaitTimetabled(false);
+			order->SetWaitTime(0);
+			order->MakeDummy();
+			order->SetTravelTimetabled(travel_timetabled);
+			++i;
+		}
+		line->Initialize(nullptr);
+	}
+
 	OrderBackup::RemoveOrder(type, destination, hangar);
 }
 
@@ -1846,6 +2119,9 @@ void DeleteVehicleOrders(Vehicle *v, bool keep_orderlist, bool reset_order_indic
 	if (v->IsOrderListShared()) {
 		/* Remove ourself from the shared order list. */
 		v->RemoveFromShared();
+		v->orders = nullptr;
+	} else if (v->orders != nullptr && v->orders->IsTransportLine()) {
+		v->orders->RemoveVehicle(v);
 		v->orders = nullptr;
 	} else if (v->orders != nullptr) {
 		/* Remove the orders */

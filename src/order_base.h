@@ -16,6 +16,8 @@
 #include "cargo_type.h"
 #include "station_type.h"
 #include "vehicle_type.h"
+#include "company_type.h"
+#include "gfx_type.h"
 #include "timer/timer_game_tick.h"
 #include "saveload/saveload_type.h"
 
@@ -341,6 +343,7 @@ public:
 	bool CanLeaveWithCargo(bool has_cargo) const;
 
 	TileIndex GetLocation(const Vehicle *v, bool airport = false) const;
+	TileIndex GetLocation(VehicleType type, bool airport = false) const;
 
 	/**
 	 * Checks if travel_time and wait_time apply to this order and if they are timetabled.
@@ -417,6 +420,14 @@ public:
 		this->Initialize(v);
 	}
 
+	/** Named lines retain their shared schedule even when no vehicle refers to it. */
+	std::string line_name;
+	CompanyID line_owner = CompanyID::Invalid();
+	VehicleType line_type = VehicleType::Train;
+	Colours line_colour = Colours::DarkBlue;
+	bool line_bus = false;
+
+	bool IsTransportLine() const { return !this->line_name.empty(); }
 	void Initialize(Vehicle *v);
 
 	void RecalculateTimetableDuration();

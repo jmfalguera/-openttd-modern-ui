@@ -8,6 +8,7 @@
 /** @file economy.cpp Handling of the economy. */
 
 #include "stdafx.h"
+#include "order_base.h"
 #include <ranges>
 #include "company_base.h"
 #include "company_func.h"
@@ -392,6 +393,16 @@ void ChangeOwnershipOfCompanyItems(Owner old_owner, Owner new_owner)
 					if (v->IsPrimaryVehicle()) GroupStatistics::CountVehicle(v, -1);
 				}
 			}
+		}
+	}
+
+	for (OrderList *line : OrderList::Iterate()) {
+		if (!line->IsTransportLine() || line->line_owner != old_owner) continue;
+		if (new_owner == INVALID_OWNER) {
+			assert(line->GetNumVehicles() == 0);
+			delete line;
+		} else {
+			line->line_owner = new_owner;
 		}
 	}
 

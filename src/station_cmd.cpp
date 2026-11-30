@@ -2860,7 +2860,7 @@ bool HasStationInUse(StationID station, bool include_company, CompanyID company)
 {
 	for (const OrderList *orderlist : OrderList::Iterate()) {
 		const Vehicle *v = orderlist->GetFirstSharedVehicle();
-		assert(v != nullptr);
+		if (v == nullptr) continue;
 		if ((v->owner == company) != include_company) continue;
 
 		for (const Order &order : orderlist->GetOrders()) {
@@ -4184,6 +4184,7 @@ void DeleteStaleLinks(Station *from)
 					 * remove the node. */
 					std::vector<Vehicle *> vehicles;
 					for (const OrderList *l : OrderList::Iterate()) {
+						if (l->GetFirstSharedVehicle() == nullptr) continue;
 						bool found_from = false;
 						bool found_to = false;
 						for (const Order &order : l->GetOrders()) {

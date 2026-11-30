@@ -23,6 +23,12 @@ CommandCost CmdCloneOrder(DoCommandFlags flags, CloneOptions action, VehicleID v
 CommandCost CmdMoveOrder(DoCommandFlags flags, VehicleID veh, VehicleOrderID moving_order, VehicleOrderID target_order);
 CommandCost CmdClearOrderBackup(DoCommandFlags flags, TileIndex tile, ClientID user_id);
 
+enum class TransportLineAction : uint8_t { Create, Adopt, Rename, Colour, Delete, Assign, Detach, AppendDestination, RemoveOrder, MoveOrder, Load, Unload };
+
+CommandCost CmdManageTransportLine(DoCommandFlags flags, TransportLineAction action, OrderListID id,
+	VehicleID vehicle, uint16_t value, uint16_t extra, const std::string &name);
+DEF_CMD_TRAIT(Commands::ManageTransportLine, CmdManageTransportLine, {}, CommandType::RouteManagement)
+
 DEF_CMD_TRAIT(Commands::ModifyOrder, CmdModifyOrder, CommandFlag::Location, CommandType::RouteManagement)
 DEF_CMD_TRAIT(Commands::SkipToOrder, CmdSkipToOrder, CommandFlag::Location, CommandType::RouteManagement)
 DEF_CMD_TRAIT(Commands::DeleteOrder, CmdDeleteOrder, CommandFlag::Location, CommandType::RouteManagement)

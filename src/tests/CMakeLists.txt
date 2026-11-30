@@ -11,6 +11,7 @@ add_test_files(
     mock_spritecache.cpp
     mock_spritecache.h
     operations_alerts.cpp
+    transport_lines.cpp
     overflowsafe_type.cpp
     string_builder.cpp
     string_consumer.cpp

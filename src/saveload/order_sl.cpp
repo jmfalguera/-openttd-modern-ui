@@ -211,6 +211,11 @@ SaveLoadTable GetOrderListDescription()
 		SaveLoad::Variable<VarFileType::U16>("first", SLE_OBJECT_ADDRESS(OrderList, old_order_index), SaveLoadVersion::MinVersion, SaveLoadVersion::MoreCargoPackets),
 		SaveLoad::Variable<VarFileType::U32>("first", SLE_OBJECT_ADDRESS(OrderList, old_order_index), SaveLoadVersion::MoreCargoPackets, SaveLoadVersion::OrdersOwnedByOrderlist),
 		SaveLoad::StructList<SlOrders<OrderList>>("orders", SaveLoadVersion::OrdersOwnedByOrderlist),
+		SaveLoad::String("line_name", SLE_OBJECT_ADDRESS(OrderList, line_name), {}, SaveLoadVersion::ModernTransportLines),
+		SaveLoad::Variable<VarFileType::U8>("line_owner", SLE_OBJECT_ADDRESS(OrderList, line_owner), SaveLoadVersion::ModernTransportLines),
+		SaveLoad::Variable<VarFileType::U8>("line_type", SLE_OBJECT_ADDRESS(OrderList, line_type), SaveLoadVersion::ModernTransportLines),
+		SaveLoad::Variable<VarFileType::U8>("line_colour", SLE_OBJECT_ADDRESS(OrderList, line_colour), SaveLoadVersion::ModernTransportLines),
+		SaveLoad::Variable<VarFileType::Bool>("line_bus", SLE_OBJECT_ADDRESS(OrderList, line_bus), SaveLoadVersion::ModernTransportLines),
 	};
 
 	return _orderlist_desc;
