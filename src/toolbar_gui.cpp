@@ -12,6 +12,7 @@
 #include "ui_theme.h"
 #include "modern_ui_gui.h"
 #include "operations_gui.h"
+#include "transport_line_gui.h"
 #include "statusbar_gui.h"
 #include "town.h"
 #include "company_base.h"
@@ -2459,6 +2460,7 @@ constexpr WidgetID modern_panel_town_population = WID_TN_END + 3;
 constexpr WidgetID modern_panel_land_info = WID_TN_END + 4;
 constexpr WidgetID modern_panel_operations = WID_TN_END + 5;
 constexpr WidgetID modern_panel_alerts = WID_TN_END + 6;
+constexpr WidgetID modern_panel_lines = WID_TN_END + 7;
 TownID inspected_town = TownID::Invalid();
 
 /* Only this constructor reads the span, through its NWidgetFunction. Existing
@@ -2483,6 +2485,8 @@ std::unique_ptr<NWidgetBase> MakeModernActionPanel()
 			tooltip = STR_OPERATIONS_TITLE;
 		} else if (action == modern_panel_alerts) {
 			tooltip = STR_OPERATIONS_ALERTS;
+		} else if (action == modern_panel_lines) {
+			tooltip = STR_LINES_TITLE;
 		} else if (action == modern_panel_history) {
 			tooltip = STR_MODERN_UI_HISTORY;
 		} else if (action == modern_panel_land_info) {
@@ -2537,12 +2541,12 @@ public:
 			return;
 		}
 
-		if (widget == modern_panel_operations || widget == modern_panel_alerts) {
+		if (widget == modern_panel_operations || widget == modern_panel_alerts || widget == modern_panel_lines) {
 			const bool operations = widget == modern_panel_operations;
 			const int icon_width = ScaleGUITrad(24);
-			DrawModernToolbarIcon(r.WithWidth(icon_width, false), operations ? SPR_IMG_GRAPHS : SPR_IMG_MESSAGES, false, false);
+			DrawModernToolbarIcon(r.WithWidth(icon_width, false), operations ? SPR_IMG_GRAPHS : widget == modern_panel_lines ? SPR_IMG_BUILDRAIL : SPR_IMG_MESSAGES, false, false);
 			DrawString(text_rect.Indent(icon_width + WidgetDimensions::scaled.hsep_normal, false),
-					operations ? STR_OPERATIONS_TITLE : STR_OPERATIONS_ALERTS, UITheme::Text(), AlignmentH::ForceLeft);
+					operations ? STR_OPERATIONS_TITLE : widget == modern_panel_lines ? STR_LINES_TITLE : STR_OPERATIONS_ALERTS, UITheme::Text(), AlignmentH::ForceLeft);
 			return;
 		}
 
@@ -2576,6 +2580,9 @@ public:
 			this->FoldOverlay();
 			if (widget == modern_panel_operations) ShowOperationsCentre();
 			else ShowOperationsAlerts();
+		} else if (widget == modern_panel_lines) {
+			this->FoldOverlay();
+			ShowTransportLines();
 		} else if (widget == modern_panel_history) {
 			this->FoldOverlay();
 			ShowMessageHistory();
@@ -2620,6 +2627,7 @@ void SetModernInspectedTown(TownID town)
 void ShowModernActionPanel(ModernUIArea area)
 {
 	static constexpr WidgetID home[] = {modern_panel_operations, WID_TN_SMALL_MAP, WID_TN_COMPANIES, WID_TN_STORY, WID_TN_GOAL, modern_panel_land_info};
+	static constexpr WidgetID lines[] = {modern_panel_lines};
 	static constexpr WidgetID fleet[] = {WID_TN_TRAINS, WID_TN_ROADVEHS, WID_TN_SHIPS, WID_TN_AIRCRAFT};
 	static constexpr WidgetID construction[] = {WID_TN_RAILS, WID_TN_ROADS, WID_TN_TRAMS, WID_TN_WATER, WID_TN_AIR, WID_TN_LANDSCAPE};
 	static constexpr WidgetID towns[] = {WID_TN_TOWNS, WID_TN_STATIONS, modern_panel_town_name, modern_panel_town_population};
@@ -2628,7 +2636,7 @@ void ShowModernActionPanel(ModernUIArea area)
 	static constexpr WidgetID alerts[] = {modern_panel_alerts, modern_panel_history, WID_TN_MESSAGES};
 	static constexpr WidgetID settings[] = {WID_TN_SETTINGS, WID_TN_SAVE, WID_TN_MUSIC_SOUND, WID_TN_HELP};
 	static constexpr std::array<std::span<const WidgetID>, to_underlying(ModernUIArea::End)> actions{
-		home, {}, fleet, construction, towns, industries, finances, alerts, settings,
+		home, lines, fleet, construction, towns, industries, finances, alerts, settings,
 	};
 	AutoRestoreBackup backup(modern_panel_actions, actions[to_underlying(area)]);
 	new ModernActionPanel(area);

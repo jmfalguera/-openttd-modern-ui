@@ -12,6 +12,10 @@
 #ifndef OPERATIONS_GUI_H
 #define OPERATIONS_GUI_H
 
+#include "order_type.h"
+
+unsigned GetPendingTransportLineAlerts(OrderListID line);
+
 void ResetOperations();
 void RefreshOperations();
 void ShowOperationsCentre();

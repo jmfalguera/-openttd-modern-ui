@@ -2054,6 +2054,50 @@ STR_CONFIG_SETTING_INTERFACE_LAYOUT_CLASSIC                     :Clásica
 STR_CONFIG_SETTING_INTERFACE_LAYOUT_MODERN                      :Moderna
 STR_MODERN_UI_HOME                                              :Inicio
 STR_MODERN_UI_LINES                                             :Líneas
+STR_LINES_TITLE                                                 :Administrador de líneas
+STR_LINES_CREATE                                                :Nueva línea
+STR_LINES_IMPORT                                                :Importar órdenes
+STR_LINES_RENAME                                                :Renombrar
+STR_LINES_COLOUR                                                :Color
+STR_LINES_DELETE                                                :Eliminar línea
+STR_LINES_ASSIGN                                                :Asignar vehículo
+STR_LINES_DETACH                                                :Retirar vehículo
+STR_LINES_TRAIN                                                 :Ferrocarril
+STR_LINES_TRUCK                                                 :Carga por carretera
+STR_LINES_BUS                                                   :Autobuses
+STR_LINES_SHIP                                                  :Fluvial y marítimo
+STR_LINES_AIR                                                   :Aéreo
+STR_LINES_ALL_TYPES                                             :Todos los tipos
+STR_LINES_SORT_NAME                                             :Ordenar por nombre
+STR_LINES_SORT_VEHICLES                                         :Ordenar por flota
+STR_LINES_SEARCH                                                :Buscar por nombre
+STR_LINES_NATIVE_ORDERS                                         :Editor completo
+STR_LINES_ADD_STATION                                           :Añadir destino
+STR_LINES_REMOVE_STOP                                           :Quitar orden
+STR_LINES_UP                                                    :Subir
+STR_LINES_DOWN                                                  :Bajar
+STR_LINES_NO_VEHICLES                                           :No hay vehículos compatibles
+STR_LINES_NONE                                                  :No hay líneas que coincidan
+STR_LINES_ROW                                                   :{STRING} · {STRING} · Vehículos: {COMMA} · Paradas: {COMMA}
+STR_LINES_ACTIVITY                                              :Activos: {COMMA} · Inactivos: {COMMA} · Capacidad: {COMMA} unidades · Incidencias: {COMMA}
+STR_LINES_FINANCES                                              :Año actual: {CURRENCY_LONG} · Año anterior: {CURRENCY_LONG}
+STR_LINES_PROFIT_NOTE                                           :El beneficio de la flota actual incluye períodos fuera de esta línea.
+STR_LINES_EMPTY_ROUTE                                           :Sin órdenes. Usa Añadir destino para iniciar el recorrido.
+STR_LINES_IMPLICIT                                              :Parada implícita en {STATION}
+STR_LINES_DEPOT                                                 :Orden de depósito o hangar
+STR_LINES_OTHER_ORDER                                           :Otra orden u orden no válida
+STR_LINES_ORDER_ROW                                             :{COMMA}. {STRING}
+STR_LINES_REPLACE_QUERY                                         :¿Reemplazar las órdenes actuales del vehículo por las órdenes compartidas de la línea?
+STR_LINES_DELETE_QUERY                                          :¿Eliminar la línea? Sus vehículos conservarán el recorrido compartido.
+STR_LINES_COMMAND_ERROR                                         :No se puede modificar esta línea
+STR_LINES_LOAD                                                  :Carga
+STR_LINES_UNLOAD                                                :Descarga
+STR_LINES_IF_POSSIBLE                                           :Si es posible
+STR_LINES_DIAGRAM                                               :Destinos programados · esquema
+STR_LINES_ALERT_EMPTY                                           :Línea sin vehículos
+STR_LINES_ALERT_LOSS                                            :Línea con pérdidas
+STR_LINES_DESC_EMPTY                                            :La línea de transporte no tiene vehículos asignados.
+STR_LINES_DESC_LOSS                                             :La flota actual registra pérdidas netas durante al menos 90 días económicos de observación.
 STR_MODERN_UI_FLEET                                             :Flota
 STR_MODERN_UI_CONSTRUCTION                                      :Construcción
 STR_MODERN_UI_TOWNS                                             :Ciudades

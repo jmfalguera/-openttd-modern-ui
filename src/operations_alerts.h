@@ -19,7 +19,7 @@
 
 namespace Operations {
 
-enum class Category : uint8_t { Unserved, NoOrders, Loss, Age, Idle, Backlog, End };
+enum class Category : uint8_t { Unserved, NoOrders, Loss, Age, Idle, Backlog, LineEmpty, LineLoss, End };
 enum class Severity : uint8_t { Notice, Warning, Critical, End };
 
 constexpr bool IsStationAlert(Category category)
@@ -27,9 +27,15 @@ constexpr bool IsStationAlert(Category category)
 	return category == Category::Unserved || category == Category::Backlog;
 }
 
+constexpr bool IsLineAlert(Category category)
+{
+	return category == Category::LineEmpty || category == Category::LineLoss;
+}
+
 constexpr Severity GetSeverity(Category category)
 {
 	switch (category) {
+		case Category::LineEmpty:
 		case Category::Age: return Severity::Notice;
 		case Category::Idle: return Severity::Critical;
 		default: return Severity::Warning;
@@ -146,7 +152,7 @@ public:
 	{
 		for (uint8_t i = 0; i < static_cast<uint8_t>(Category::End); ++i) {
 			const auto category = static_cast<Category>(i);
-			if (IsStationAlert(category) == station) this->alerts.erase({category, entity});
+			if (!IsLineAlert(category) && IsStationAlert(category) == station) this->alerts.erase({category, entity});
 		}
 	}
 };

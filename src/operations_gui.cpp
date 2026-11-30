@@ -12,6 +12,9 @@
 #include "stdafx.h"
 #include "operations_alerts.h"
 #include "operations_gui.h"
+#include "transport_line_gui.h"
+#include "order_base.h"
+#include <set>
 #include "modern_ui_gui.h"
 #include "ui_theme.h"
 #include "company_base.h"
@@ -62,6 +65,13 @@ struct Snapshot {
 	uint32_t pending = 0;
 };
 
+struct LineObservation {
+	std::vector<VehicleID> members;
+	int32_t since = -1;
+	int32_t financial_year = 0;
+	Money starting_profit = 0;
+};
+
 struct CompanyOperations {
 	CompanyID company = CompanyID::Invalid();
 	int32_t day = -1;
@@ -69,6 +79,8 @@ struct CompanyOperations {
 	Operations::Register registry;
 	std::map<VehicleID, VehicleObservation> vehicles;
 	std::map<StationID, StationObservation> stations;
+	std::map<OrderListID, LineObservation> lines;
+	std::map<StationID, std::vector<OrderListID>> station_lines;
 };
 
 CompanyOperations operations;
@@ -83,6 +95,7 @@ void CountPending()
 constexpr std::array category_names{
 	STR_OPERATIONS_UNSERVED, STR_OPERATIONS_NO_ORDERS, STR_OPERATIONS_LOSS,
 	STR_OPERATIONS_AGE, STR_OPERATIONS_IDLE, STR_OPERATIONS_BACKLOG,
+	STR_LINES_ALERT_EMPTY, STR_LINES_ALERT_LOSS,
 };
 
 constexpr std::array severity_names{
@@ -92,6 +105,7 @@ constexpr std::array severity_names{
 constexpr std::array descriptions{
 	STR_OPERATIONS_DESC_UNSERVED, STR_OPERATIONS_DESC_NO_ORDERS, STR_OPERATIONS_DESC_LOSS,
 	STR_OPERATIONS_DESC_AGE, STR_OPERATIONS_DESC_IDLE, STR_OPERATIONS_DESC_BACKLOG,
+	STR_LINES_DESC_EMPTY, STR_LINES_DESC_LOSS,
 };
 
 const Station *ResolveStation(uint32_t entity)
@@ -113,9 +127,33 @@ const Vehicle *ResolveVehicle(uint32_t entity)
 			it->second.age <= vehicle->economy_age.base() ? vehicle : nullptr;
 }
 
+const OrderList *ResolveLine(uint32_t entity)
+{
+	const OrderList *line = OrderList::GetIfValid(OrderListID(static_cast<uint16_t>(entity)));
+	return line != nullptr && line->IsTransportLine() && line->line_owner == _local_company ? line : nullptr;
+}
+
+template <typename Callback>
+void ForEachAlertLine(Key key, Callback callback)
+{
+	if (Operations::IsLineAlert(key.category)) {
+		if (const auto *line = ResolveLine(key.entity); line != nullptr) callback(line->index);
+	} else if (Operations::IsStationAlert(key.category)) {
+		const auto it = operations.station_lines.find(StationID(static_cast<uint16_t>(key.entity)));
+		if (it == operations.station_lines.end()) return;
+		for (OrderListID id : it->second) {
+			if (ResolveLine(id.base()) != nullptr) callback(id);
+		}
+	} else if (const auto *v = ResolveVehicle(key.entity); v != nullptr && v->orders != nullptr && v->orders->IsTransportLine()) {
+		callback(v->orders->index);
+	}
+}
+
 std::string GetEntityName(Key key)
 {
-	if (Operations::IsStationAlert(key.category)) {
+	if (Operations::IsLineAlert(key.category)) {
+		if (const auto *line = ResolveLine(key.entity); line != nullptr) return line->line_name;
+	} else if (Operations::IsStationAlert(key.category)) {
 		if (const auto *station = ResolveStation(key.entity); station != nullptr) return GetString(STR_STATION_NAME, station->index);
 	} else {
 		if (const auto *vehicle = ResolveVehicle(key.entity); vehicle != nullptr) return GetString(STR_VEHICLE_NAME, vehicle->index);
@@ -126,7 +164,7 @@ std::string GetEntityName(Key key)
 enum OperationsWidgets : WidgetID {
 	WID_OC_CONTENT, WID_OC_ALERTS,
 	WID_OA_CATEGORY, WID_OA_SEVERITY, WID_OA_LIST, WID_OA_SCROLL,
-	WID_OA_LOCATE, WID_OA_OPEN, WID_OA_IGNORE, WID_OA_SNOOZE,
+	WID_OA_LOCATE, WID_OA_OPEN, WID_OA_LINE, WID_OA_IGNORE, WID_OA_SNOOZE,
 };
 
 constexpr std::initializer_list<NWidgetPart> centre_widgets = {
@@ -208,6 +246,7 @@ constexpr std::initializer_list<NWidgetPart> alerts_widgets = {
 	NWidget(NWID_HORIZONTAL, NWidContainerFlag::EqualSize),
 		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_OA_LOCATE), SetStringTip(STR_OPERATIONS_LOCATE), SetFill(1, 0), SetResize(1, 0),
 		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_OA_OPEN), SetStringTip(STR_OPERATIONS_OPEN), SetFill(1, 0), SetResize(1, 0),
+		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_OA_LINE), SetStringTip(STR_MODERN_UI_LINES), SetFill(1, 0), SetResize(1, 0),
 		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_OA_IGNORE), SetStringTip(STR_OPERATIONS_IGNORE), SetFill(1, 0), SetResize(1, 0),
 		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_OA_SNOOZE), SetStringTip(STR_OPERATIONS_SNOOZE), SetFill(1, 0), SetResize(1, 0),
 		NWidget(WWT_RESIZEBOX, Colours::Grey),
@@ -260,6 +299,10 @@ public:
 		if (this->selected.has_value() && std::ranges::find(this->rows, *this->selected) == this->rows.end()) this->selected.reset();
 		this->scroll->SetCount(this->rows.size());
 		this->SetWidgetsDisabledState(!this->selected.has_value(), WID_OA_LOCATE, WID_OA_OPEN, WID_OA_IGNORE, WID_OA_SNOOZE);
+		bool has_line = false;
+		if (this->selected.has_value()) ForEachAlertLine(*this->selected, [&has_line](OrderListID) { has_line = true; });
+		this->SetWidgetsDisabledState(!has_line, WID_OA_LINE);
+		this->SetWidgetsDisabledState(!this->selected.has_value() || Operations::IsLineAlert(this->selected->category), WID_OA_LOCATE, WID_OA_OPEN);
 		this->SetDirty();
 	}
 
@@ -311,6 +354,10 @@ public:
 
 	void OnDropdownSelect(WidgetID widget, int index, int) override
 	{
+		if (widget == WID_OA_LINE) {
+			if (ResolveLine(index) != nullptr) ShowTransportLines(OrderListID(static_cast<uint16_t>(index)));
+			return;
+		}
 		if (widget == WID_OA_CATEGORY) this->category = index;
 		if (widget == WID_OA_SEVERITY) this->severity = index;
 		this->scroll->SetPosition(0);
@@ -340,6 +387,16 @@ public:
 
 		if (!this->selected.has_value() || operations.company != _local_company || !Company::IsValidID(_local_company)) return;
 		const Key key = *this->selected;
+		if (widget == WID_OA_LINE) {
+			DropDownList options;
+			ForEachAlertLine(key, [&](OrderListID id) {
+				const auto *line = ResolveLine(id.base());
+				options.push_back(MakeDropDownListStringItem(std::string(line->line_name), id.base()));
+			});
+			if (options.size() == 1) this->OnDropdownSelect(widget, options.front()->result, 0);
+			else if (!options.empty()) ShowDropDownList(this, std::move(options), -1, widget);
+			return;
+		}
 		auto it = operations.registry.alerts.find(key);
 		if (it == operations.registry.alerts.end()) return;
 		if (widget == WID_OA_IGNORE || widget == WID_OA_SNOOZE) {
@@ -351,6 +408,7 @@ public:
 			return;
 		}
 
+		if (Operations::IsLineAlert(key.category)) return;
 		if (Operations::IsStationAlert(key.category)) {
 			const auto *station = ResolveStation(key.entity);
 			if (station == nullptr) return;
@@ -391,6 +449,38 @@ void RefreshOperations()
 
 		const int32_t date = TimerGameCalendar::date.base();
 		operations.registry.BeginSample();
+		operations.station_lines.clear();
+		std::set<OrderListID> sampled_lines;
+		std::set<OrderListID> lines_with_loss;
+		for (const OrderList *line : OrderList::Iterate()) {
+			if (!line->IsTransportLine() || line->line_owner != _local_company) continue;
+			sampled_lines.insert(line->index);
+			std::vector<VehicleID> members;
+			Money profit = 0;
+			for (const Vehicle *v = line->GetFirstSharedVehicle(); v != nullptr; v = v->NextShared()) {
+				members.push_back(v->index);
+				profit += v->profit_this_year;
+			}
+			std::ranges::sort(members);
+			const auto year = TimerGameEconomy::year.base();
+			auto &observation = operations.lines[line->index];
+			if (observation.since < 0 || observation_gap || observation.members != members || observation.financial_year != year) {
+				observation = {std::move(members), day, year, profit};
+			}
+			if (line->GetNumVehicles() == 0) {
+				operations.registry.Report({Category::LineEmpty, line->index.base()}, date);
+			} else if (day - observation.since >= 90 && profit < observation.starting_profit) {
+				lines_with_loss.insert(line->index);
+				operations.registry.Report({Category::LineLoss, line->index.base()}, date);
+			}
+			for (const Order &order : line->GetOrders()) {
+				if (!order.IsType(OT_GOTO_STATION)) continue;
+				auto &matches = operations.station_lines[order.GetDestination().ToStationID()];
+				if (matches.empty() || matches.back() != line->index) matches.push_back(line->index);
+			}
+		}
+		std::erase_if(operations.lines, [&](const auto &item) { return !sampled_lines.contains(item.first); });
+
 		for (const Vehicle *v : Vehicle::Iterate()) {
 			if (v->owner != _local_company || !IsCompanyBuildableVehicleType(v) || !v->IsPrimaryVehicle()) continue;
 			++snapshot.vehicles[to_underlying(v->type)];
@@ -414,7 +504,10 @@ void RefreshOperations()
 				ready, v->GetNumManualOrders() > 0, age >= 7,
 				Operations::HasPersistentLoss(age, TimerGameEconomy::month, v->GetDisplayProfitLastYear() < 0, v->GetDisplayProfitThisYear() < 0),
 				v->age > v->max_age, v->cur_speed == 0 && v->vehicle_flags.Test(VehicleFlag::PathfinderLost),
-			}, day, [&](Category category) { operations.registry.Report({category, v->index.base()}, date); });
+			}, day, [&](Category category) {
+				if (category == Category::Loss && v->orders != nullptr && lines_with_loss.contains(v->orders->index)) return;
+				operations.registry.Report({category, v->index.base()}, date);
+			});
 		}
 
 		for (const Station *st : Station::Iterate()) {
@@ -455,6 +548,17 @@ void RefreshOperations()
 
 	SetWindowDirty(WindowClass::OperationsCentre, 0);
 	InvalidateWindowData(WindowClass::OperationsAlerts, 0, 0, true);
+}
+
+unsigned GetPendingTransportLineAlerts(OrderListID line)
+{
+	if (operations.company != _local_company) return 0;
+	unsigned pending = 0;
+	for (const auto &[key, alert] : operations.registry.alerts) {
+		if (!alert.IsPending(operations.day)) continue;
+		ForEachAlertLine(key, [&](OrderListID candidate) { if (line == candidate) ++pending; });
+	}
+	return pending;
 }
 
 void ShowOperationsCentre()

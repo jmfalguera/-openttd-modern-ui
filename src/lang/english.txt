@@ -2096,6 +2096,50 @@ STR_CONFIG_SETTING_INTERFACE_LAYOUT_CLASSIC                     :Classic
 STR_CONFIG_SETTING_INTERFACE_LAYOUT_MODERN                      :Modern
 STR_MODERN_UI_HOME                                              :Home
 STR_MODERN_UI_LINES                                             :Lines
+STR_LINES_TITLE                                                 :Transport line manager
+STR_LINES_CREATE                                                :New line
+STR_LINES_IMPORT                                                :Import orders
+STR_LINES_RENAME                                                :Rename
+STR_LINES_COLOUR                                                :Colour
+STR_LINES_DELETE                                                :Delete line
+STR_LINES_ASSIGN                                                :Assign vehicle
+STR_LINES_DETACH                                                :Detach vehicle
+STR_LINES_TRAIN                                                 :Rail
+STR_LINES_TRUCK                                                 :Road freight
+STR_LINES_BUS                                                   :Buses
+STR_LINES_SHIP                                                  :Water
+STR_LINES_AIR                                                   :Air
+STR_LINES_ALL_TYPES                                             :All types
+STR_LINES_SORT_NAME                                             :Sort by name
+STR_LINES_SORT_VEHICLES                                         :Sort by fleet size
+STR_LINES_SEARCH                                                :Search by name
+STR_LINES_NATIVE_ORDERS                                         :Full order editor
+STR_LINES_ADD_STATION                                           :Add destination
+STR_LINES_REMOVE_STOP                                           :Remove order
+STR_LINES_UP                                                    :Move up
+STR_LINES_DOWN                                                  :Move down
+STR_LINES_NO_VEHICLES                                           :No eligible vehicles
+STR_LINES_NONE                                                  :No matching lines
+STR_LINES_ROW                                                   :{RAW_STRING} · {STRING} · Vehicles: {COMMA} · Stops: {COMMA}
+STR_LINES_ACTIVITY                                              :Active: {COMMA} · Inactive: {COMMA} · Capacity: {COMMA} units · Issues: {COMMA}
+STR_LINES_FINANCES                                              :This year: {CURRENCY_LONG} · Previous year: {CURRENCY_LONG}
+STR_LINES_PROFIT_NOTE                                           :Profit of current members includes periods outside this line.
+STR_LINES_EMPTY_ROUTE                                           :No orders. Use Add destination to start the route.
+STR_LINES_IMPLICIT                                              :Implicit stop at {STATION}
+STR_LINES_DEPOT                                                 :Depot or hangar order
+STR_LINES_OTHER_ORDER                                           :Other or invalid order
+STR_LINES_ORDER_ROW                                             :{COMMA}. {RAW_STRING}
+STR_LINES_REPLACE_QUERY                                         :Replace this vehicle’s current orders with the line’s shared orders?
+STR_LINES_DELETE_QUERY                                          :Delete the line? Its vehicles will keep their shared route.
+STR_LINES_COMMAND_ERROR                                         :Cannot change this transport line
+STR_LINES_LOAD                                                  :Loading
+STR_LINES_UNLOAD                                                :Unloading
+STR_LINES_IF_POSSIBLE                                           :If possible
+STR_LINES_DIAGRAM                                               :Scheduled destinations · schematic
+STR_LINES_ALERT_EMPTY                                           :Line without vehicles
+STR_LINES_ALERT_LOSS                                            :Loss-making line
+STR_LINES_DESC_EMPTY                                            :No vehicle is assigned to this transport line.
+STR_LINES_DESC_LOSS                                             :The current fleet has made a net loss in at least 90 economy days of observation.
 STR_MODERN_UI_FLEET                                             :Fleet
 STR_MODERN_UI_CONSTRUCTION                                      :Construction
 STR_MODERN_UI_TOWNS                                             :Towns

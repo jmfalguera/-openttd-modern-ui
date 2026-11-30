@@ -753,6 +753,7 @@ enum class WindowClass : uint16_t {
 	ModernContext, ///< Fixed context action panel.
 
 	OperationsCentre, ///< Company operations snapshot.
+	TransportLines, ///< Manager and editor for company transport lines.
 	OperationsAlerts, ///< Client-side operational issues.
 	Invalid = 0xFFFF, ///< Invalid window.
 };

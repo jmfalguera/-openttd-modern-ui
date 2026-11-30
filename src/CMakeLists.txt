@@ -580,6 +580,8 @@ add_files(
     operations_alerts.h
     operations_gui.cpp
     operations_gui.h
+    transport_line_gui.cpp
+    transport_line_gui.h
     ui_theme.h
     vehicle.cpp
     vehicle_base.h

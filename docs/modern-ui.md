@@ -82,3 +82,46 @@ record last-use events for company-owned track or road chunks and periodically
 inspect a bounded candidate set. It should also consider routes, connected
 bypasses, emergency access, shared roads and construction activity before
 raising an advisory.
+
+## Transport lines (v0.4)
+
+The **Lines** entry opens the company transport line manager. Select a line
+to edit its schedule. **Import orders** adopts the entire shared-order chain.
+Vehicle groups continue to control fleet organization and autoreplacement
+independently of the line. A vehicle can still run individual orders. Assigning
+a vehicle with existing orders asks for confirmation. Detaching gives that
+vehicle its own copy of the schedule. Deleting the identity leaves the vehicles
+and their existing shared orders together.
+
+A line is identified by its native order-list pool ID. Optional metadata on
+that list stores the line name, owner, mode and colour. Road lines distinguish
+bus and freight service to match the native sharing rules. An empty line keeps
+its order list. The native order editor is also available from the manager
+when a vehicle is assigned and handles conditional settings, timetables and
+other advanced options. The manager can add valid stations, depots, hangars and
+waypoints from the map, configure loading and unloading, reorder or delete
+orders, and locate a selected destination. The diagram connects scheduled
+locations in sequence, with schematic coordinates. It does not trace physical
+paths, resolve conditional alternatives or calculate reachability.
+
+Synchronized commands check the executing company, ownership, transport mode,
+destination and relevant native order constraints. The last vehicle can leave
+without deleting the line. Company takeovers transfer its ownership and
+company removal deletes its lines. Removing a destination applies the existing
+dummy-order convention even to an unassigned line.
+
+Vehicle profits shown for the current and previous accounting years are sums
+for the **current members**. They can include periods outside the line.
+Separate gross revenue and costs are not attributed to lines. Capacity sums
+the current vehicle units and can include different kinds of cargo. Alert
+associations are sampled with the operations centre. A line loss requires a
+net decline in sampled profit across at least 90 economy days with the same
+membership in one accounting year. When this aggregate alert is present,
+individual loss alerts for the same vehicles are omitted. An empty line has
+its own advisory. Station alerts can link to multiple lines.
+
+Save version 370 extends the native ORDL table. Earlier OpenTTD and Modern UI
+saves load with the usual rules and without line metadata. All saves written
+by this build carry the new version and require a compatible Modern UI build,
+including saves without any lines. Multiplayer peers need compatible builds
+that understand this save version and the line command.

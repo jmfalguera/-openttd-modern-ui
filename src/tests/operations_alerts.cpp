@@ -114,3 +114,21 @@ TEST_CASE("Operations guard financial and station-age thresholds")
 	CHECK(IsEstablishedStation(90, 0));
 	CHECK(IsEstablishedStation(0, 90));
 }
+
+TEST_CASE("Operational line alerts keep their own entity identity", "[operations]")
+{
+	Operations::Register alerts;
+	using Operations::Category;
+	alerts.Report({Category::NoOrders, 7}, 10);
+	alerts.Report({Category::LineEmpty, 7}, 10);
+	alerts.Report({Category::LineLoss, 8}, 10);
+	alerts.ForgetEntity(7, false);
+	CHECK_FALSE(alerts.alerts.contains({Category::NoOrders, 7}));
+	CHECK(alerts.alerts.contains({Category::LineEmpty, 7}));
+
+	alerts.BeginSample();
+	alerts.Report({Category::LineLoss, 8}, 19);
+	alerts.EndSample();
+	CHECK_FALSE(alerts.alerts.contains({Category::LineEmpty, 7}));
+	CHECK(alerts.alerts.at({Category::LineLoss, 8}).detected == 10);
+}

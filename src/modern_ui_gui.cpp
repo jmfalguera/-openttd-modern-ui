@@ -10,6 +10,9 @@
 /** @file modern_ui_gui.cpp Navigation and work area for the modern layout. */
 
 #include "stdafx.h"
+#include "company_base.h"
+#include "company_func.h"
+#include "transport_line_gui.h"
 #include "modern_ui_icons.h"
 #include "modern_ui_gui.h"
 #include "ui_theme.h"
@@ -73,7 +76,7 @@ public:
 		for (size_t i = 0; i < areas.size(); ++i) {
 			const Rect row = r.Translate(0, static_cast<int>(i) * row_height).WithHeight(row_height);
 			if (row.bottom > r.bottom) break;
-			const bool disabled = i == to_underlying(ModernUIArea::Lines);
+			const bool disabled = i == to_underlying(ModernUIArea::Lines) && !Company::IsValidID(_local_company);
 			if (IsModernContextOpen() && i == to_underlying(selected_area)) {
 				GfxFillRect(row, UITheme::Selection);
 				GfxFillRect(row.WithWidth(ScaleGUITrad(2), false), UITheme::Positive);
@@ -92,7 +95,9 @@ public:
 	void OnClick(Point pt, WidgetID, int) override
 	{
 		const auto area = this->AreaAt(pt);
-		if (area != ModernUIArea::End && area != ModernUIArea::Lines) SelectModernArea(area);
+		if (area == ModernUIArea::End || (area == ModernUIArea::Lines && !Company::IsValidID(_local_company))) return;
+		SelectModernArea(area);
+		if (area == ModernUIArea::Lines) ShowTransportLines();
 	}
 
 	bool OnTooltip(Point pt, WidgetID, TooltipCloseCondition close_cond) override
