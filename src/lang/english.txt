@@ -2106,6 +2106,47 @@ STR_MODERN_UI_SETTINGS                                          :Settings
 STR_MODERN_UI_PANEL                                             :Show or hide the context panel
 STR_MODERN_UI_HISTORY                                           :Show the message history
 STR_MODERN_UI_BALANCE                                           :Open company finances
+
+# Operations centre and alerts
+STR_OPERATIONS_TITLE                                            :Operations centre
+STR_OPERATIONS_ALERTS                                           :Operational alerts
+STR_OPERATIONS_NO_COMPANY                                       :Join a company to view its operations.
+STR_OPERATIONS_BALANCE                                          :Available balance
+STR_OPERATIONS_INCOME                                           :Income this accounting period
+STR_OPERATIONS_EXPENSE                                          :Expenses this accounting period
+STR_OPERATIONS_PROFIT                                           :Profit this accounting period
+STR_OPERATIONS_TRAINS                                           :Trains
+STR_OPERATIONS_ROAD                                             :Road vehicles
+STR_OPERATIONS_SHIPS                                            :Ships
+STR_OPERATIONS_AIRCRAFT                                         :Aircraft
+STR_OPERATIONS_STATIONS                                         :Owned stations
+STR_OPERATIONS_ACTIVE                                           :Active vehicles
+STR_OPERATIONS_INACTIVE                                         :Stopped, in depot or crashed
+STR_OPERATIONS_PENDING                                          :Pending issues
+STR_OPERATIONS_ALL_CATEGORIES                                   :All categories
+STR_OPERATIONS_ALL_SEVERITIES                                   :All severities
+STR_OPERATIONS_UNSERVED                                         :Station without service
+STR_OPERATIONS_NO_ORDERS                                        :Vehicle without orders
+STR_OPERATIONS_LOSS                                             :Continuing losses
+STR_OPERATIONS_AGE                                              :Useful life exceeded
+STR_OPERATIONS_IDLE                                             :Vehicle stuck
+STR_OPERATIONS_BACKLOG                                          :Excess waiting cargo
+STR_OPERATIONS_NOTICE                                           :Notice
+STR_OPERATIONS_WARNING                                          :Warning
+STR_OPERATIONS_CRITICAL                                         :Critical
+STR_OPERATIONS_DESC_UNSERVED                                    :No recorded pickup or delivery for at least 120 rating cycles.
+STR_OPERATIONS_DESC_NO_ORDERS                                   :This vehicle is in service and has no manual orders.
+STR_OPERATIONS_DESC_LOSS                                        :This vehicle made a loss last period and is still losing money.
+STR_OPERATIONS_DESC_AGE                                         :This vehicle has exceeded its maximum service age.
+STR_OPERATIONS_DESC_IDLE                                        :Lost and stationary for at least 30 economy days.
+STR_OPERATIONS_DESC_BACKLOG                                     :At least 1,000 units of a rated cargo waiting for 30 economy days.
+STR_OPERATIONS_ALERT_HEADING                                    :{STRING} · {STRING}
+STR_OPERATIONS_ALERT_ENTITY                                     :{RAW_STRING} · detected {DATE_LONG}
+STR_OPERATIONS_EMPTY                                            :No pending issues match the filters.
+STR_OPERATIONS_LOCATE                                           :Locate
+STR_OPERATIONS_OPEN                                             :Open details
+STR_OPERATIONS_IGNORE                                           :Ignore
+STR_OPERATIONS_SNOOZE                                           :Snooze 90 days
 STR_CONFIG_SETTING_INTERFACE_THEME                              :Interface theme: {STRING2}
 STR_CONFIG_SETTING_INTERFACE_THEME_HELPTEXT                     :Appearance of the main toolbar, status bar and their menus
 STR_CONFIG_SETTING_INTERFACE_THEME_CLASSIC                      :Classic

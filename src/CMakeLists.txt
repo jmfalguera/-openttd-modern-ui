@@ -577,6 +577,9 @@ add_files(
     modern_ui_gui.h
     modern_ui_icons.cpp
     modern_ui_icons.h
+    operations_alerts.h
+    operations_gui.cpp
+    operations_gui.h
     ui_theme.h
     vehicle.cpp
     vehicle_base.h

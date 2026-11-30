@@ -2064,6 +2064,47 @@ STR_MODERN_UI_SETTINGS                                          :Configuración
 STR_MODERN_UI_PANEL                                             :Mostrar u ocultar el panel contextual
 STR_MODERN_UI_HISTORY                                           :Mostrar el historial de mensajes
 STR_MODERN_UI_BALANCE                                           :Abrir las cuentas de la compañía
+
+# Operations centre and alerts
+STR_OPERATIONS_TITLE                                            :Centro de operaciones
+STR_OPERATIONS_ALERTS                                           :Alertas operativas
+STR_OPERATIONS_NO_COMPANY                                       :Únete a una compañía para ver sus operaciones.
+STR_OPERATIONS_BALANCE                                          :Dinero disponible
+STR_OPERATIONS_INCOME                                           :Ingresos del período contable
+STR_OPERATIONS_EXPENSE                                          :Gastos del período contable
+STR_OPERATIONS_PROFIT                                           :Beneficio del período contable
+STR_OPERATIONS_TRAINS                                           :Trenes
+STR_OPERATIONS_ROAD                                             :Vehículos de carretera
+STR_OPERATIONS_SHIPS                                            :Barcos
+STR_OPERATIONS_AIRCRAFT                                         :Aeronaves
+STR_OPERATIONS_STATIONS                                         :Estaciones propias
+STR_OPERATIONS_ACTIVE                                           :Vehículos activos
+STR_OPERATIONS_INACTIVE                                         :Detenidos, en depósito o accidentados
+STR_OPERATIONS_PENDING                                          :Incidencias pendientes
+STR_OPERATIONS_ALL_CATEGORIES                                   :Todas las categorías
+STR_OPERATIONS_ALL_SEVERITIES                                   :Todas las gravedades
+STR_OPERATIONS_UNSERVED                                         :Estación sin servicio
+STR_OPERATIONS_NO_ORDERS                                        :Vehículo sin órdenes
+STR_OPERATIONS_LOSS                                             :Pérdidas persistentes
+STR_OPERATIONS_AGE                                              :Vida útil superada
+STR_OPERATIONS_IDLE                                             :Vehículo bloqueado
+STR_OPERATIONS_BACKLOG                                          :Acumulación de carga
+STR_OPERATIONS_NOTICE                                           :Aviso
+STR_OPERATIONS_WARNING                                          :Advertencia
+STR_OPERATIONS_CRITICAL                                         :Crítica
+STR_OPERATIONS_DESC_UNSERVED                                    :Sin recogidas ni entregas registradas en al menos 120 ciclos de valoración.
+STR_OPERATIONS_DESC_NO_ORDERS                                   :Este vehículo está en servicio y carece de órdenes manuales.
+STR_OPERATIONS_DESC_LOSS                                        :El vehículo tuvo pérdidas el período pasado y sigue perdiendo dinero.
+STR_OPERATIONS_DESC_AGE                                         :El vehículo ha superado su vida útil máxima.
+STR_OPERATIONS_DESC_IDLE                                        :Sin ruta y detenido durante al menos 30 días económicos.
+STR_OPERATIONS_DESC_BACKLOG                                     :Al menos 1000 unidades de alguna carga valorada en espera durante 30 días económicos.
+STR_OPERATIONS_ALERT_HEADING                                    :{STRING} · {STRING}
+STR_OPERATIONS_ALERT_ENTITY                                     :{STRING} · detección: {DATE_LONG}
+STR_OPERATIONS_EMPTY                                            :No hay incidencias pendientes con estos filtros.
+STR_OPERATIONS_LOCATE                                           :Localizar
+STR_OPERATIONS_OPEN                                             :Abrir detalles
+STR_OPERATIONS_IGNORE                                           :Ignorar
+STR_OPERATIONS_SNOOZE                                           :Posponer 90 días
 STR_CONFIG_SETTING_INTERFACE_THEME                              :Tema de interfaz: {STRING}
 STR_CONFIG_SETTING_INTERFACE_THEME_HELPTEXT                     :Apariencia de la barra de herramientas, la barra de estado y sus menús
 STR_CONFIG_SETTING_INTERFACE_THEME_CLASSIC                      :Clásico

@@ -36,3 +36,49 @@ via `medium_font` and `small_font` in the config file. The settings can be
 cleared to restore the standard OpenTTD faces. The repository does not bundle
 Inter or change font loading. The current indexed text colours suppress
 shadows on migrated UI surfaces and use secondary tones for metadata.
+
+## Operations centre and alerts (v0.3)
+
+The **Home → Operations centre** entry shows the local company's balance,
+income and expenses from the current accounting period, profit, primary
+vehicles by type, owned stations and pending issues. The active count includes
+vehicles available for operation, including those loading or waiting.
+Manually stopped, crashed and in-depot vehicles count as inactive.
+**Alerts → Operational alerts** has category and severity filters, entity
+details, locate, ignore, and a 90-economy-day snooze. The original news
+history remains accessible from Alerts.
+
+| Rule | Evidence |
+| --- | --- |
+| Station without service | Prior successful pickup, at least 90 calendar days since construction or 90 economy days observed, and both transfer counters at least 120 station rating updates (about 300 simulation days). |
+| No orders | A primary company vehicle at least 7 economy days old, available for service, with zero manual orders. |
+| Continuing losses | A negative last period and negative current period, after at least three months of the current period and 455 economy days of vehicle age. |
+| Useful life exceeded | An available vehicle whose calendar age exceeds the engine's rated maximum age. |
+| Stuck vehicle | An available vehicle with orders, zero speed, pathfinder lost and unchanged sampled position for at least 30 economy days. |
+| Excess waiting cargo | An established, previously served station with at least 1,000 available units of a rated cargo for at least 30 economy days. |
+
+Vehicle rules exclude manually stopped or crashed vehicles, vehicles in depots,
+vehicles on depot orders and loading vehicles. The duration-based rules use
+sampled evidence and reset when the evidence disappears or a long sampling gap
+occurs. The backlog threshold is a general heuristic. It does not adapt to the
+throughput of individual cargo types or deliberately large hubs.
+
+The modern toolbar schedules one read-only pass every five real-time seconds
+while the game is active. Opening either operations window also refreshes it.
+The pass visits the vehicle and station pools, filters by local ownership and
+reads cargo records only for the company's established, previously served
+stations. Ordered registries store observations and unique category/entity
+keys. The alert window filters and sorts the cached results. Painting only
+formats visible rows. No map tile or track segment is scanned.
+
+The registry and suppressions are client-side session state. Ignoring lasts
+until the observation drops out of the registry. Snoozed alerts reappear when
+their economy date is reached if the issue still exists. Company and game
+changes reset the registry. A vanished issue is removed on the next refresh.
+There are no corrective commands, savegame changes or network messages.
+
+Unused rail and road segments are deferred. A later implementation could
+record last-use events for company-owned track or road chunks and periodically
+inspect a bounded candidate set. It should also consider routes, connected
+bypasses, emergency access, shared roads and construction activity before
+raising an advisory.

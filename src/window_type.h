@@ -752,6 +752,8 @@ enum class WindowClass : uint16_t {
 	ModernNavigation, ///< Fixed navigation rail.
 	ModernContext, ///< Fixed context action panel.
 
+	OperationsCentre, ///< Company operations snapshot.
+	OperationsAlerts, ///< Client-side operational issues.
 	Invalid = 0xFFFF, ///< Invalid window.
 };
 

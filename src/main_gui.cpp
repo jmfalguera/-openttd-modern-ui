@@ -9,6 +9,7 @@
 
 #include "stdafx.h"
 #include "modern_ui_gui.h"
+#include "operations_gui.h"
 #include "spritecache.h"
 #include "window_gui.h"
 #include "window_func.h"
@@ -578,6 +579,7 @@ void SetupColoursAndInitialWindow()
 		}
 	}
 
+	ResetOperations();
 	new MainWindow(_main_window_desc);
 
 	/* XXX: these are not done */

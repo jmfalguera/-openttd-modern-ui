@@ -11,6 +11,7 @@
 #include "modern_ui_icons.h"
 #include "ui_theme.h"
 #include "modern_ui_gui.h"
+#include "operations_gui.h"
 #include "statusbar_gui.h"
 #include "town.h"
 #include "company_base.h"
@@ -2223,6 +2224,10 @@ struct MainToolbarWindow : Window {
 		_last_started_action = CallBackFunction::None;
 	}
 
+	const IntervalTimer<TimerWindow> refresh_operations = {std::chrono::seconds(5), [this](auto) {
+		if (UseModernUILayout() && !HasModalProgress()) RefreshOperations();
+	}};
+
 	CompanyID balance_company = CompanyID::Invalid();
 	Money balance{};
 	bool infinite_money = false;
@@ -2452,6 +2457,8 @@ constexpr WidgetID modern_panel_history = WID_TN_END + 1;
 constexpr WidgetID modern_panel_town_name = WID_TN_END + 2;
 constexpr WidgetID modern_panel_town_population = WID_TN_END + 3;
 constexpr WidgetID modern_panel_land_info = WID_TN_END + 4;
+constexpr WidgetID modern_panel_operations = WID_TN_END + 5;
+constexpr WidgetID modern_panel_alerts = WID_TN_END + 6;
 TownID inspected_town = TownID::Invalid();
 
 /* Only this constructor reads the span, through its NWidgetFunction. Existing
@@ -2472,7 +2479,11 @@ std::unique_ptr<NWidgetBase> MakeModernActionPanel()
 	add_row(modern_panel_heading, STR_MODERN_UI_PANEL);
 	for (WidgetID action : modern_panel_actions) {
 		StringID tooltip = STR_NULL;
-		if (action == modern_panel_history) {
+		if (action == modern_panel_operations) {
+			tooltip = STR_OPERATIONS_TITLE;
+		} else if (action == modern_panel_alerts) {
+			tooltip = STR_OPERATIONS_ALERTS;
+		} else if (action == modern_panel_history) {
 			tooltip = STR_MODERN_UI_HISTORY;
 		} else if (action == modern_panel_land_info) {
 			tooltip = STR_ABOUT_MENU_LAND_BLOCK_INFO;
@@ -2526,6 +2537,15 @@ public:
 			return;
 		}
 
+		if (widget == modern_panel_operations || widget == modern_panel_alerts) {
+			const bool operations = widget == modern_panel_operations;
+			const int icon_width = ScaleGUITrad(24);
+			DrawModernToolbarIcon(r.WithWidth(icon_width, false), operations ? SPR_IMG_GRAPHS : SPR_IMG_MESSAGES, false, false);
+			DrawString(text_rect.Indent(icon_width + WidgetDimensions::scaled.hsep_normal, false),
+					operations ? STR_OPERATIONS_TITLE : STR_OPERATIONS_ALERTS, UITheme::Text(), AlignmentH::ForceLeft);
+			return;
+		}
+
 		const bool heading = widget == modern_panel_heading;
 		const bool history = widget == modern_panel_history;
 		const bool land_info = widget == modern_panel_land_info;
@@ -2552,6 +2572,10 @@ public:
 		if (HasModalProgress()) return;
 		if (widget == modern_panel_heading) {
 			ToggleModernContext();
+		} else if (widget == modern_panel_operations || widget == modern_panel_alerts) {
+			this->FoldOverlay();
+			if (widget == modern_panel_operations) ShowOperationsCentre();
+			else ShowOperationsAlerts();
 		} else if (widget == modern_panel_history) {
 			this->FoldOverlay();
 			ShowMessageHistory();
@@ -2595,13 +2619,13 @@ void SetModernInspectedTown(TownID town)
 
 void ShowModernActionPanel(ModernUIArea area)
 {
-	static constexpr WidgetID home[] = {WID_TN_SMALL_MAP, WID_TN_COMPANIES, WID_TN_STORY, WID_TN_GOAL, modern_panel_land_info};
+	static constexpr WidgetID home[] = {modern_panel_operations, WID_TN_SMALL_MAP, WID_TN_COMPANIES, WID_TN_STORY, WID_TN_GOAL, modern_panel_land_info};
 	static constexpr WidgetID fleet[] = {WID_TN_TRAINS, WID_TN_ROADVEHS, WID_TN_SHIPS, WID_TN_AIRCRAFT};
 	static constexpr WidgetID construction[] = {WID_TN_RAILS, WID_TN_ROADS, WID_TN_TRAMS, WID_TN_WATER, WID_TN_AIR, WID_TN_LANDSCAPE};
 	static constexpr WidgetID towns[] = {WID_TN_TOWNS, WID_TN_STATIONS, modern_panel_town_name, modern_panel_town_population};
 	static constexpr WidgetID industries[] = {WID_TN_INDUSTRIES};
 	static constexpr WidgetID finances[] = {WID_TN_FINANCES, WID_TN_GRAPHS, WID_TN_LEAGUE, WID_TN_SUBSIDIES};
-	static constexpr WidgetID alerts[] = {modern_panel_history, WID_TN_MESSAGES};
+	static constexpr WidgetID alerts[] = {modern_panel_alerts, modern_panel_history, WID_TN_MESSAGES};
 	static constexpr WidgetID settings[] = {WID_TN_SETTINGS, WID_TN_SAVE, WID_TN_MUSIC_SOUND, WID_TN_HELP};
 	static constexpr std::array<std::span<const WidgetID>, to_underlying(ModernUIArea::End)> actions{
 		home, {}, fleet, construction, towns, industries, finances, alerts, settings,

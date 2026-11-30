@@ -171,7 +171,7 @@ static void DrawCategory(const Rect &r, int start_y, const ExpensesList &list, b
 	tr.top = start_y;
 
 	for (const ExpensesType &et : list.items) {
-		DrawString(tr, STR_FINANCES_SECTION_CONSTRUCTION + to_underlying(et));
+		DrawString(tr, STR_FINANCES_SECTION_CONSTRUCTION + to_underlying(et), dark ? UITheme::Text(UITheme::Muted) : ExtendedTextColour{TextColour::FromString});
 		tr.top += GetCharacterHeight(FontSize::Normal);
 	}
 }

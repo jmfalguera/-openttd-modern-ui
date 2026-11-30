@@ -39,6 +39,8 @@ bool UITheme::AppliesTo(const Window &w)
 	if (owner->window_class == WindowClass::ModernContext || owner->window_class == WindowClass::ModernNavigation) return true;
 	if (UseModernUILayout()) {
 		switch (owner->window_class) {
+			case WindowClass::OperationsCentre:
+			case WindowClass::OperationsAlerts:
 			case WindowClass::TownDirectory:
 			case WindowClass::TownView:
 			case WindowClass::Finances:
