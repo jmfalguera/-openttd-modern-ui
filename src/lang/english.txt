@@ -2097,21 +2097,8 @@ STR_CONFIG_SETTING_INTERFACE_LAYOUT_MODERN                      :Modern
 STR_MODERN_UI_HOME                                              :Home
 STR_MODERN_UI_LINES                                             :Lines
 STR_LINES_TITLE                                                 :Transport line manager
-STR_TERRITORY_FOLD                                              :Fold
-STR_TERRITORY_EXPAND                                            :Show minimap
-STR_TERRITORY_ZOOM_IN                                           :+
-STR_TERRITORY_ZOOM_OUT                                          :−
 STR_TERRITORY_LAYERS                                            :Main map layers
-STR_TERRITORY_PRESET                                            :View preset
 STR_TERRITORY_RESET                                             :Restore all layers
-STR_TERRITORY_NORMAL                                            :Normal
-STR_TERRITORY_BUILD                                             :Construction
-STR_TERRITORY_NETWORK                                           :Transport network
-STR_TERRITORY_RAIL_MODE                                         :Rail
-STR_TERRITORY_ROAD_MODE                                         :Road
-STR_TERRITORY_RELIEF                                            :Terrain relief
-STR_TERRITORY_INDUSTRIAL                                        :Industrial
-STR_TERRITORY_CUSTOM                                            :Custom
 STR_TERRITORY_TREES                                             :Vegetation
 STR_TERRITORY_HOUSES                                            :Urban buildings
 STR_TERRITORY_INDUSTRIES                                        :Industries
@@ -2134,7 +2121,6 @@ STR_TERRITORY_ROUTE_HEADER                                      :Scheduled order
 STR_TERRITORY_PICK                                              :Click a destination on the map. Esc cancels.
 STR_TERRITORY_EMPTY                                             :Create a line with +, or import an existing route.
 STR_TERRITORY_CREATE                                            :+ New line
-STR_TERRITORY_MINIMAP                                           :Minimap mode
 STR_LINES_CREATE                                                :New line
 STR_LINES_IMPORT                                                :Import orders
 STR_LINES_RENAME                                                :Rename

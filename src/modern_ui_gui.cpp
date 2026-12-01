@@ -10,7 +10,6 @@
 /** @file modern_ui_gui.cpp Navigation and work area for the modern layout. */
 
 #include "stdafx.h"
-#include "smallmap_gui.h"
 #include "dropdown_func.h"
 #include "transparency.h"
 #include "company_base.h"
@@ -156,14 +155,12 @@ void ShowModernNavigation()
 {
 	new ModernNavigationWindow();
 	ShowModernActionPanel(selected_area);
-	ShowModernMinimap();
 }
 
 void HideModernNavigation()
 {
 	CloseWindowByClass(WindowClass::ModernContext);
 	CloseWindowByClass(WindowClass::ModernNavigation);
-	CloseWindowByClass(WindowClass::ModernMinimap);
 	modern_layout = false;
 }
 
@@ -191,7 +188,6 @@ void RelayoutModernNavigation(int width)
 			panel->SetDirty();
 		}
 	}
-	RelayoutModernMinimap();
 }
 
 Rect GetModernMapRect(int width, int height)
@@ -235,7 +231,6 @@ void ToggleModernContext()
 
 namespace {
 
-enum LayerWidget : WidgetID { LL_PRESET, LL_RESET, LL_FIRST };
 
 struct Layer {
 	StringID label;
@@ -258,125 +253,38 @@ constexpr std::array layers{
 
 enum class LayerState : uint8_t { Visible, Transparent, Hidden };
 
-using LayerPreset = std::array<LayerState, layers.size()>;
-constexpr auto V = LayerState::Visible;
-constexpr auto T = LayerState::Transparent;
-constexpr auto H = LayerState::Hidden;
-
-constexpr std::array<LayerPreset, 7> presets{{
-	{V,V,V,V,V,V,V,V,V,V}, // Normal
-	{H,T,T,V,V,T,T,V,V,V}, // Construction
-	{H,H,T,V,V,V,T,V,V,V}, // Network
-	{H,T,T,H,V,V,T,V,V,V}, // Rail
-	{H,T,T,V,H,V,T,V,H,V}, // Road
-	{H,H,H,H,H,H,H,H,H,H}, // Emphasize native terrain relief
-	{H,T,V,V,V,V,T,V,V,V}, // Industry
-}};
-
-constexpr std::array preset_names{
-	STR_TERRITORY_NORMAL, STR_TERRITORY_BUILD, STR_TERRITORY_NETWORK, STR_TERRITORY_RAIL_MODE,
-	STR_TERRITORY_ROAD_MODE, STR_TERRITORY_RELIEF, STR_TERRITORY_INDUSTRIAL, STR_TERRITORY_CUSTOM,
-};
-
 LayerState GetLayerState(Layer layer)
 {
-	if (layer.native == TransparencyOption::Invalid) return IsModernMapLayerHidden(layer.extra) ? H : V;
-	if (IsInvisibilitySet(layer.native)) return H;
-	return IsTransparencySet(layer.native) ? T : V;
+	if (layer.native == TransparencyOption::Invalid) return IsModernMapLayerHidden(layer.extra) ? LayerState::Hidden : LayerState::Visible;
+	if (IsInvisibilitySet(layer.native)) return LayerState::Hidden;
+	return IsTransparencySet(layer.native) ? LayerState::Transparent : LayerState::Visible;
 }
 
 void SetLayerState(Layer layer, LayerState state)
 {
 	if (layer.native == TransparencyOption::Invalid) {
-		SB(_settings_client.gui.modern_map_hidden, to_underlying(layer.extra), 1, state == H ? 1 : 0);
+		SB(_settings_client.gui.modern_map_hidden, to_underlying(layer.extra), 1, state == LayerState::Hidden ? 1 : 0);
 	} else {
-		_transparency_opt.Set(layer.native, state != V);
-		_invisibility_opt.Set(layer.native, state == H);
+		_transparency_opt.Set(layer.native, state != LayerState::Visible);
+		_invisibility_opt.Set(layer.native, state == LayerState::Hidden);
 	}
 }
 
-size_t FindPreset()
-{
-	for (size_t i = 0; i < presets.size(); ++i) {
-		if (std::ranges::equal(layers, presets[i], {}, GetLayerState)) return i;
-	}
-	return presets.size();
-}
+constexpr int reset_row = static_cast<int>(layers.size());
 
-std::unique_ptr<NWidgetBase> MakeLayerRows()
+DropDownList MakeLayerMenu()
 {
-	auto column = std::make_unique<NWidgetVertical>();
+	DropDownList menu;
 	for (size_t i = 0; i < layers.size(); ++i) {
-		auto row = std::make_unique<NWidgetLeaf>(WWT_EMPTY, Colours::Invalid, LL_FIRST + i, WidgetData{}, STR_TERRITORY_LAYERS);
-		row->SetMinimalSize(238, 17);
-		row->SetFill(1, 0);
-		column->Add(std::move(row));
+		const auto state = GetLayerState(layers[i]);
+		const StringID state_label = state == LayerState::Visible ? STR_TERRITORY_VISIBLE :
+				state == LayerState::Transparent ? STR_TERRITORY_TRANSPARENT : STR_TERRITORY_HIDDEN;
+		menu.push_back(MakeDropDownListStringItem(GetString(STR_TERRITORY_ROW, layers[i].label, state_label), static_cast<int>(i)));
 	}
-	return column;
+	menu.push_back(MakeDropDownListDividerItem());
+	menu.push_back(MakeDropDownListStringItem(STR_TERRITORY_RESET, reset_row));
+	return menu;
 }
-
-constexpr std::initializer_list<NWidgetPart> layer_widgets{
-	NWidget(NWID_HORIZONTAL),
-		NWidget(WWT_CLOSEBOX, Colours::Grey),
-		NWidget(WWT_CAPTION, Colours::Grey), SetStringTip(STR_TERRITORY_LAYERS),
-	EndContainer(),
-	NWidget(WWT_DROPDOWN, Colours::Grey, LL_PRESET), SetMinimalSize(170, 17), SetStringTip(STR_TERRITORY_PRESET), SetFill(1, 0),
-	NWidgetFunction(MakeLayerRows),
-	NWidget(WWT_PUSHTXTBTN, Colours::Grey, LL_RESET), SetStringTip(STR_TERRITORY_RESET), SetFill(1, 0),
-};
-
-WindowDesc layer_desc(WindowPosition::Automatic, {}, 0, 0, WindowClass::ModernLayers, WindowClass::None, {}, layer_widgets);
-
-class ModernLayersWindow : public Window {
-public:
-	ModernLayersWindow(WindowDesc &desc, WindowNumber number) : Window(desc) { this->InitNested(number); }
-
-	void OnPaint() override
-	{
-		GfxFillRect(0, 0, this->width - 1, this->height - 1, UITheme::Background);
-		this->DrawWidgets();
-	}
-
-	std::string GetWidgetString(WidgetID widget, StringID id) const override
-	{
-		if (widget == LL_PRESET) return GetString(preset_names[FindPreset()]);
-		return this->Window::GetWidgetString(widget, id);
-	}
-
-	void DrawWidget(const Rect &r, WidgetID widget) const override
-	{
-		if (widget < LL_FIRST || widget >= LL_FIRST + static_cast<WidgetID>(layers.size())) return;
-		const auto &layer = layers[widget - LL_FIRST];
-		const LayerState state = GetLayerState(layer);
-		const StringID label = state == V ? STR_TERRITORY_VISIBLE : state == T ? STR_TERRITORY_TRANSPARENT : STR_TERRITORY_HIDDEN;
-		UITheme::DrawListRow(r, state != V);
-		DrawString(r.Shrink(ScaleGUITrad(4), 0).CentreToHeight(GetCharacterHeight(FontSize::Normal)),
-				GetString(STR_TERRITORY_ROW, layer.label, label), UITheme::Text());
-	}
-
-	void OnDropdownSelect(WidgetID widget, int index, int) override
-	{
-		if (widget != LL_PRESET || index < 0 || static_cast<size_t>(index) >= presets.size()) return;
-		for (size_t i = 0; i < layers.size(); ++i) SetLayerState(layers[i], presets[index][i]);
-		MarkWholeScreenDirty();
-	}
-
-	void OnClick(Point, WidgetID widget, int) override
-	{
-		if (widget == LL_RESET) {
-			this->OnDropdownSelect(LL_PRESET, 0, 0);
-		} else if (widget == LL_PRESET) {
-			DropDownList options;
-			for (size_t i = 0; i < preset_names.size(); ++i) options.push_back(MakeDropDownListStringItem(preset_names[i], i, i == presets.size()));
-			ShowDropDownList(this, std::move(options), FindPreset(), widget);
-		} else if (widget >= LL_FIRST && widget < LL_FIRST + static_cast<WidgetID>(layers.size())) {
-			const auto &layer = layers[widget - LL_FIRST];
-			const auto current = GetLayerState(layer);
-			SetLayerState(layer, current == H ? V : current == T || layer.native == TransparencyOption::Invalid ? H : T);
-			MarkWholeScreenDirty();
-		}
-	}
-};
 
 } // namespace
 
@@ -385,7 +293,28 @@ bool IsModernMapLayerHidden(ModernMapLayer layer)
 	return UseModernUILayout() && HasBit(_settings_client.gui.modern_map_hidden, to_underlying(layer));
 }
 
-void ShowModernMapLayers()
+void ShowModernMapLayers(Window *toolbar, int widget)
 {
-	AllocateWindowDescFront<ModernLayersWindow>(layer_desc, 0);
+	ShowDropDownList(toolbar, MakeLayerMenu(), -1, widget, 0, DropDownOption::Persist);
+}
+
+void SelectModernMapLayer(Window *toolbar, int row)
+{
+	if (row < 0 || row > reset_row) return;
+
+	if (row == reset_row) {
+		for (const auto &layer : layers) SetLayerState(layer, LayerState::Visible);
+	} else {
+		const auto &layer = layers[row];
+		const auto state = GetLayerState(layer);
+		if (state == LayerState::Hidden) {
+			SetLayerState(layer, LayerState::Visible);
+		} else if (state == LayerState::Visible && layer.native != TransparencyOption::Invalid) {
+			SetLayerState(layer, LayerState::Transparent);
+		} else {
+			SetLayerState(layer, LayerState::Hidden);
+		}
+	}
+	MarkWholeScreenDirty();
+	ReplaceDropDownList(toolbar, MakeLayerMenu(), -1);
 }

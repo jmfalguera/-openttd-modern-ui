@@ -2114,7 +2114,24 @@ struct MainToolbarWindow : Window {
 				DrawModernToolbarIcon(r, SPR_IMG_MESSAGES, false, false);
 				if (HasStatusBarNewsReminder()) GfxFillRect(r.WithWidth(ScaleGUITrad(4), true).WithHeight(ScaleGUITrad(4)), UITheme::Alert);
 				break;
-			case WID_MT_LAYERS: DrawModernToolbarIcon(r, SPR_IMG_SMALLMAP, FindWindowById(WindowClass::ModernLayers, 0) != nullptr, false); break;
+			case WID_MT_LAYERS: {
+				if (this->IsWidgetLowered(widget)) GfxFillRect(r, UITheme::Selection);
+				const int x = (r.left + r.right) / 2;
+				const int y = (r.top + r.bottom) / 2;
+				const int span = ScaleGUITrad(8);
+				const int rise = ScaleGUITrad(3);
+				const int stroke = std::max(1, ScaleGUITrad(1));
+				const auto line = [&](int x1, int y1, int x2, int y2) {
+					GfxDrawLine(x + x1, y + y1, x + x2, y + y2, UITheme::Foreground, stroke);
+				};
+				line(-span, -rise, 0, -2 * rise);
+				line(0, -2 * rise, span, -rise);
+				for (int offset : {-rise, 0, rise}) {
+					line(-span, offset, 0, offset + rise);
+					line(0, offset + rise, span, offset);
+				}
+				break;
+			}
 			case WID_MT_CONTEXT: DrawModernToolbarIcon(r, SPR_IMG_SWITCH_TOOLBAR, IsModernContextOpen(), false); break;
 		}
 	}
@@ -2145,7 +2162,7 @@ struct MainToolbarWindow : Window {
 				return;
 			case WID_MT_HISTORY: ShowMessageHistory(); return;
 			case WID_MT_CONTEXT: ToggleModernContext(); return;
-			case WID_MT_LAYERS: ShowModernMapLayers(); return;
+			case WID_MT_LAYERS: ShowModernMapLayers(this, widget); return;
 			case WID_MT_DATE: return;
 			default:
 				if (!this->IsWidgetDisabled(widget)) _toolbar_button_procs[widget](this);
@@ -2155,6 +2172,10 @@ struct MainToolbarWindow : Window {
 
 	void OnDropdownSelect(WidgetID widget, int index, int) override
 	{
+		if (widget == WID_MT_LAYERS) {
+			SelectModernMapLayer(this, index);
+			return;
+		}
 		DispatchToolbarDropdown(widget, index);
 	}
 

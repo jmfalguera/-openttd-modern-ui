@@ -126,40 +126,22 @@ by this build carry the new version and require a compatible Modern UI build,
 including saves without any lines. Multiplayer peers need compatible builds
 that understand this save version and the line command.
 
-## Territory tools (v0.4.1)
+## Terrain visibility in Modern layout
 
-Modern layout adds a bottom-left minimap with the native contour, vehicle,
-industry, cargo flow, route, vegetation and ownership views. The yellow corner
-markers represent the main camera. Click or drag on the map to move that
-camera. The minus and plus buttons and the wheel change only minimap zoom.
-Drag the grip at the top-right edge to resize the dock upward or sideways.
-Size, fold state, mode and zoom are client settings. The original floating
-minimap still provides the extended legends and legend filters.
-
-The map-layer button on the top bar opens the controls for the main view.
-A click cycles through the supported states of a layer. Main-view presets
-manipulate those layers and leave the minimap mode alone. Reset restores the
-listed categories to visible. Custom describes a combination that differs
-from the presets. The relief preset exposes native terrain; the true indexed
-height contours remain a minimap mode.
+The layers icon on the top bar opens a compact menu for construction and
+inspection. Click a category to cycle its supported states. The map updates
+immediately and the menu stays open for further changes. Restore resets the
+listed categories to visible. Escape closes the menu without undoing changes.
+The optional floating minimap remains available with F4 and from Home.
 
 Trees, town buildings, industries, company buildings, bridges and catenary
-use OpenTTD's native transparency and invisibility rules. These controls
-share preferences with the native transparency toolbar. The company building
-category also affects structures such as depots. Bridge heads, tunnel mouths
-and parts of station grounds obey the native renderer's limits. Surface track
-and roads, vehicles, and labels offer visible or hidden states in the main
-viewport. Surface hiding substitutes terrain for plain tiles and preserves
-crossings, station platforms and mixed infrastructure. Selecting or building
-on a tile still uses its original map data.
+share OpenTTD's native transparency toolbar settings. The company
+building category also affects structures such as depots. Bridge heads, tunnel
+portals and parts of station grounds follow the native renderer's limits.
+Plain surface track and roads, vehicles and labels offer visible and hidden
+states in the main viewport. Hiding plain surface infrastructure preserves
+crossings, station platforms and mixed infrastructure. Construction and
+selection continue to use the original tile data.
 
-Highlight stops from the line manager to display markers in the line colour.
-The renderer reads at most one schedule and draws markers for its station
-destinations. Selecting an order and choosing Locate centres the main camera.
-The diagram in the editor describes scheduled destinations. No path tracing
-or dimming of unrelated infrastructure is applied. Actual paths depend on
-signals, vehicle capabilities, conditional orders and operational state.
-
-Future analytical layers should supply their own data and rendering policy.
-The current UI applies native transparency or client flags in the graphics
-pipeline. No rules, source data or savegame fields were added for future layers.
+The line manager can still highlight scheduled stations and locate individual
+destinations. The visibility menu only changes drawing preferences.

@@ -238,11 +238,6 @@ struct GUISettings {
 	uint8_t advanced_vehicle_list; ///< use the "advanced" vehicle list
 	uint8_t loading_indicators; ///< show loading indicators
 	DefaultRailRoadType default_rail_road_type; ///< the default rail type for the rail/road/tram GUI
-	uint16_t modern_minimap_width; ///< Preferred minimap width at 100% scale.
-	uint16_t modern_minimap_height; ///< Preferred minimap height at 100% scale.
-	uint8_t modern_minimap_mode; ///< Native minimap display mode.
-	uint8_t modern_minimap_zoom; ///< Native minimap zoom index.
-	bool modern_minimap_folded; ///< Show only the minimap header.
 	uint8_t modern_map_hidden; ///< Client-side visibility of extra main map categories.
 	uint8_t interface_layout; ///< In-game distribution (0 = classic, 1 = modern).
 	uint8_t interface_theme; ///< Interface theme (0 = classic, 1 = dark).

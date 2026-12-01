@@ -1347,7 +1347,6 @@ static inline bool IsVitalWindow(const Window *w)
 		case WindowClass::Statusbar:
 		case WindowClass::ModernNavigation:
 		case WindowClass::ModernContext:
-		case WindowClass::ModernMinimap:
 		case WindowClass::News:
 		case WindowClass::NetworkChat:
 			return true;
@@ -1437,10 +1436,6 @@ static uint GetWindowZPriority(WindowClass wc)
 			[[fallthrough]];
 
 		default:
-			++z_priority;
-			[[fallthrough]];
-
-		case WindowClass::ModernMinimap:
 			++z_priority;
 			[[fallthrough]];
 
@@ -2341,9 +2336,7 @@ static EventState HandleWindowDragging()
 			/* Compute difference in pixels between cursor position and reference point in the window.
 			 * If resizing the left edge of the window, moving to the left makes the window bigger not smaller.
 			 */
-			const bool docked_minimap = w->window_class == WindowClass::ModernMinimap;
 			int x, y = _cursor.pos.y - _drag_delta.y;
-			if (docked_minimap) y = -y;
 			if (w->flags.Test(WindowFlag::SizingLeft)) {
 				x = _drag_delta.x - _cursor.pos.x;
 			} else {
@@ -2355,11 +2348,7 @@ static EventState HandleWindowDragging()
 			if (w->resize.step_height == 0) y = 0;
 
 			/* Check the resize button won't go past the bottom of the screen */
-			if (docked_minimap) {
-				const Rect area = GetModernMapRect(_screen.width, _screen.height);
-				x = std::min(x, std::min(area.Width(), ScaleGUITrad(900)) - static_cast<int>(w->width));
-				y = std::min(y, std::min(area.Height() / 2, ScaleGUITrad(660)) - static_cast<int>(w->height));
-			} else if (w->top + w->height + y > _screen.height) {
+			if (w->top + w->height + y > _screen.height) {
 				y = _screen.height - w->height - w->top;
 			}
 
@@ -2381,7 +2370,7 @@ static EventState HandleWindowDragging()
 			if (x == 0 && y == 0) return EventState::Handled;
 
 			/* Now find the new cursor pos.. this is NOT _cursor, because we move in steps. */
-			_drag_delta.y += docked_minimap ? -y : y;
+			_drag_delta.y += y;
 			if (w->flags.Test(WindowFlag::SizingLeft) && x != 0) {
 				_drag_delta.x -= x; // x > 0 -> window gets longer -> left-edge moves to left -> subtract x to get new position.
 				w->SetDirty();
@@ -2392,7 +2381,7 @@ static EventState HandleWindowDragging()
 			}
 
 			/* ResizeWindow sets both pre- and after-size to dirty for redrawing */
-			ResizeWindow(w, x, y, !docked_minimap, !docked_minimap);
+			ResizeWindow(w, x, y);
 			return EventState::Handled;
 		}
 	}
@@ -3755,7 +3744,6 @@ void RelocateAllWindows(int neww, int newh)
 			case WindowClass::Statusbar:
 			case WindowClass::ModernNavigation:
 			case WindowClass::ModernContext:
-			case WindowClass::ModernMinimap:
 				continue;
 
 			case WindowClass::News:

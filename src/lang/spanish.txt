@@ -2055,21 +2055,8 @@ STR_CONFIG_SETTING_INTERFACE_LAYOUT_MODERN                      :Moderna
 STR_MODERN_UI_HOME                                              :Inicio
 STR_MODERN_UI_LINES                                             :Líneas
 STR_LINES_TITLE                                                 :Administrador de líneas
-STR_TERRITORY_FOLD                                              :Plegar
-STR_TERRITORY_EXPAND                                            :Mostrar minimapa
-STR_TERRITORY_ZOOM_IN                                           :+
-STR_TERRITORY_ZOOM_OUT                                          :−
 STR_TERRITORY_LAYERS                                            :Capas del mapa principal
-STR_TERRITORY_PRESET                                            :Modo de vista
 STR_TERRITORY_RESET                                             :Restablecer todas las capas
-STR_TERRITORY_NORMAL                                            :Normal
-STR_TERRITORY_BUILD                                             :Construcción
-STR_TERRITORY_NETWORK                                           :Red de transporte
-STR_TERRITORY_RAIL_MODE                                         :Ferroviario
-STR_TERRITORY_ROAD_MODE                                         :Vial
-STR_TERRITORY_RELIEF                                            :Relieve topográfico
-STR_TERRITORY_INDUSTRIAL                                        :Industrial
-STR_TERRITORY_CUSTOM                                            :Personalizado
 STR_TERRITORY_TREES                                             :Vegetación
 STR_TERRITORY_HOUSES                                            :Edificios urbanos
 STR_TERRITORY_INDUSTRIES                                        :Industrias
@@ -2092,7 +2079,6 @@ STR_TERRITORY_ROUTE_HEADER                                      :Órdenes del re
 STR_TERRITORY_PICK                                              :Elige un destino en el mapa. Esc cancela.
 STR_TERRITORY_EMPTY                                             :Crea una línea con + o importa un recorrido existente.
 STR_TERRITORY_CREATE                                            :+ Nueva línea
-STR_TERRITORY_MINIMAP                                           :Modo del minimapa
 STR_LINES_CREATE                                                :Nueva línea
 STR_LINES_IMPORT                                                :Importar órdenes
 STR_LINES_RENAME                                                :Renombrar

@@ -30,9 +30,6 @@
 #include "timer/timer.h"
 #include "timer/timer_window.h"
 #include "smallmap_gui.h"
-#include "dropdown_func.h"
-#include "modern_ui_gui.h"
-#include "ui_theme.h"
 #include "core/enum_type.hpp"
 
 #include "widgets/smallmap_widget.h"
@@ -633,8 +630,6 @@ static constexpr VehicleTypeIndexArray<PixelColour, VehicleType::End> _vehicle_t
 };
 
 /** Class managing the smallmap window. */
-static void RebuildModernMinimap();
-
 class SmallMapWindow : public Window {
 protected:
 	/** Available kinds of zoomlevel changes. */
@@ -644,14 +639,7 @@ protected:
 		ZoomIn, ///< Zoom in.
 	};
 
-	static SmallMapType floating_mode;
-	const bool docked;
-	SmallMapType map_type;
-	bool lay_out = false;
-	Point camera_origin{INT_MIN, INT_MIN};
-	int camera_width = 0;
-	int camera_height = 0;
-	uint camera_refresh_ms = 0; ///< Currently displayed legends.
+	static SmallMapType map_type; ///< Currently displayed legends.
 	static bool show_towns;       ///< Display town names in the smallmap.
 	static bool show_ind_names;   ///< Display industry names in the smallmap.
 	static int map_height_limit;  ///< Currently used/cached map height limit.
@@ -841,16 +829,8 @@ protected:
 	 */
 	void SwitchMapType(SmallMapType map_type)
 	{
-		if (this->docked) {
-			this->map_type = map_type;
-			_settings_client.gui.modern_minimap_mode = to_underlying(map_type);
-			this->SetOverlayCargoMask();
-			this->overlay->SetDirty();
-			this->SetDirty();
-			return;
-		}
 		this->RaiseWidget(WID_SM_CONTOUR + to_underlying(this->map_type));
-		this->map_type = this->floating_mode = map_type;
+		this->map_type = map_type;
 		this->LowerWidget(WID_SM_CONTOUR + to_underlying(this->map_type));
 
 		this->SetupWidgetData();
@@ -1246,7 +1226,7 @@ protected:
 		switch (change) {
 			case ZoomLevelChange::Init:
 				cur_index = - 1; // Definitely different from new_index.
-				new_index = this->docked ? _settings_client.gui.modern_minimap_zoom : MIN_ZOOM_INDEX;
+				new_index = MIN_ZOOM_INDEX;
 				tile.x = tile.y = 0;
 				break;
 
@@ -1266,7 +1246,6 @@ protected:
 
 		if (new_index != cur_index) {
 			this->zoom = zoomlevels[new_index];
-			if (this->docked) _settings_client.gui.modern_minimap_zoom = new_index;
 			if (cur_index >= 0) {
 				Point new_tile = this->PixelToTile(zoom_pt->x, zoom_pt->y, &sub);
 				this->SetNewScroll(this->scroll_x + (tile.x - new_tile.x) * TILE_SIZE,
@@ -1481,23 +1460,21 @@ protected:
 public:
 	friend class NWidgetSmallmapDisplay;
 
-	SmallMapWindow(WindowDesc &desc, int window_number) : Window(desc),
-		docked(desc.cls == WindowClass::ModernMinimap),
-		map_type(this->docked ? static_cast<SmallMapType>(_settings_client.gui.modern_minimap_mode) : floating_mode)
+	SmallMapWindow(WindowDesc &desc, int window_number) : Window(desc)
 	{
-		if (!this->docked) _smallmap_industry_highlight = IT_INVALID;
+		_smallmap_industry_highlight = IT_INVALID;
 		this->overlay = std::make_unique<LinkGraphOverlay>(this, WID_SM_MAP, CargoTypes{}, this->GetOverlayCompanyMask(), 1);
 		this->CreateNestedTree();
-		if (!this->docked) this->LowerWidget(WID_SM_CONTOUR + to_underlying(this->map_type));
+		this->LowerWidget(WID_SM_CONTOUR + to_underlying(this->map_type));
 
 		this->RebuildColourIndexIfNecessary();
 
-		if (!this->docked) {
-			this->SetWidgetLoweredState(WID_SM_SHOW_HEIGHT, _smallmap_show_heightmap);
-			this->SetWidgetLoweredState(WID_SM_TOGGLETOWNNAME, this->show_towns);
-			this->SetWidgetLoweredState(WID_SM_SHOW_IND_NAMES, this->show_ind_names);
-			this->SetupWidgetData();
-		}
+		this->SetWidgetLoweredState(WID_SM_SHOW_HEIGHT, _smallmap_show_heightmap);
+
+		this->SetWidgetLoweredState(WID_SM_TOGGLETOWNNAME, this->show_towns);
+		this->SetWidgetLoweredState(WID_SM_SHOW_IND_NAMES, this->show_ind_names);
+
+		this->SetupWidgetData();
 		this->FinishInitNested(window_number);
 
 		this->SetZoomLevel(ZoomLevelChange::Init, nullptr);
@@ -1508,39 +1485,6 @@ public:
 	/**
 	 * Center the small map on the current center of the viewport.
 	 */
-	void RelayoutDock()
-	{
-		const Rect area = GetModernMapRect(_screen.width, _screen.height);
-		const int width = std::clamp<int>(ScaleGUITrad(_settings_client.gui.modern_minimap_width), this->nested_root->smallest_x,
-				std::max<int>(this->nested_root->smallest_x, area.Width()));
-		const int height = _settings_client.gui.modern_minimap_folded ? this->nested_root->smallest_y :
-				std::clamp<int>(ScaleGUITrad(_settings_client.gui.modern_minimap_height), this->nested_root->smallest_y,
-						std::max<int>(this->nested_root->smallest_y, area.Height() / 2));
-		this->SetDirty();
-		this->lay_out = true;
-		this->left = area.left;
-		this->top = area.bottom + 1 - height;
-		ResizeWindow(this, width - this->width, height - this->height, false, false);
-		this->lay_out = false;
-		this->SetDirty();
-	}
-
-	void OnRealtimeTick(uint elapsed_ms) override
-	{
-		if (!this->docked) return;
-		this->camera_refresh_ms += elapsed_ms;
-		if (this->camera_refresh_ms < 100) return;
-		this->camera_refresh_ms = 0;
-		const auto &vp = *GetMainWindow()->viewport;
-		const Point origin{vp.virtual_left, vp.virtual_top};
-		if (origin == this->camera_origin && vp.virtual_width == this->camera_width && vp.virtual_height == this->camera_height) return;
-		this->camera_origin = origin;
-		this->camera_width = vp.virtual_width;
-		this->camera_height = vp.virtual_height;
-		if (this->mouse_capture_widget != WID_SM_MAP) this->SmallMapCenterOnCurrentPos();
-		this->SetWidgetDirty(WID_SM_MAP);
-	}
-
 	void SmallMapCenterOnCurrentPos()
 	{
 		const Viewport &vp = *GetMainWindow()->viewport;
@@ -1573,37 +1517,18 @@ public:
 
 	void Close([[maybe_unused]] int data) override
 	{
-		if (!this->docked) this->BreakIndustryChainLink();
+		this->BreakIndustryChainLink();
 		this->Window::Close();
 	}
 
 	std::string GetWidgetString(WidgetID widget, StringID stringid) const override
 	{
 		switch (widget) {
-			case WID_SM_FOLD:
-				return GetString(_settings_client.gui.modern_minimap_folded ? STR_TERRITORY_EXPAND : STR_TERRITORY_FOLD);
-			case WID_SM_MODE:
-				return GetString(STR_SMALLMAP_TYPE_CONTOURS + to_underlying(this->map_type));
 			case WID_SM_CAPTION:
 				return GetString(STR_SMALLMAP_CAPTION, STR_SMALLMAP_TYPE_CONTOURS + to_underlying(this->map_type));
 
 			default:
 				return this->Window::GetWidgetString(widget, stringid);
-		}
-	}
-
-	void OnResize() override
-	{
-		if (this->docked) {
-			if (!this->lay_out && this->zoom != 0 && !_settings_client.gui.modern_minimap_folded) {
-				_settings_client.gui.modern_minimap_width = std::clamp<uint>(this->width * 100 / ScaleGUITrad(100), 160, 900);
-				_settings_client.gui.modern_minimap_height = std::clamp<uint>(this->height * 100 / ScaleGUITrad(100), 90, 660);
-				this->SetDirty();
-				this->left = GetModernMapRect(_screen.width, _screen.height).left;
-				this->top = GetMainViewBottom() - this->height;
-				this->SetDirty();
-			}
-			return;
 		}
 	}
 
@@ -1780,20 +1705,6 @@ public:
 	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
 	{
 		switch (widget) {
-			case WID_SM_FOLD:
-				_settings_client.gui.modern_minimap_folded = !_settings_client.gui.modern_minimap_folded;
-				RebuildModernMinimap();
-				break;
-
-			case WID_SM_MODE: {
-				DropDownList modes;
-				for (SmallMapType mode : EnumRange(SmallMapType::End)) {
-					modes.push_back(MakeDropDownListStringItem(STR_SMALLMAP_TYPE_CONTOURS + to_underlying(mode), to_underlying(mode)));
-				}
-				ShowDropDownList(this, std::move(modes), to_underlying(this->map_type), widget);
-				break;
-			}
-
 			case WID_SM_MAP: { // Map window
 				if (click_count > 0) this->mouse_capture_widget = widget;
 
@@ -1801,7 +1712,7 @@ public:
 				Window *w = GetMainWindow();
 				int sub;
 				pt = this->PixelToTile(pt.x - wid->pos_x, pt.y - wid->pos_y, &sub);
-				ScrollWindowTo(this->scroll_x + pt.x * TILE_SIZE, this->scroll_y + pt.y * TILE_SIZE, -1, w, this->docked);
+				ScrollWindowTo(this->scroll_x + pt.x * TILE_SIZE, this->scroll_y + pt.y * TILE_SIZE, -1, w);
 
 				this->SetDirty();
 				break;
@@ -1943,13 +1854,6 @@ public:
 		this->SetDirty();
 	}
 
-	void OnDropdownSelect(WidgetID widget, int index, int) override
-	{
-		if (widget == WID_SM_MODE && index >= 0 && index < to_underlying(SmallMapType::End)) {
-			this->SwitchMapType(static_cast<SmallMapType>(index));
-		}
-	}
-
 	bool OnRightClick(Point, WidgetID widget) override
 	{
 		if (widget != WID_SM_MAP || _scrolling_viewport) return false;
@@ -1961,7 +1865,7 @@ public:
 	void OnMouseWheel(int wheel, WidgetID widget) override
 	{
 		if (widget != WID_SM_MAP) return;
-		if (this->docked || _settings_client.gui.scrollwheel_scrolling != ScrollWheelScrolling::Off) {
+		if (_settings_client.gui.scrollwheel_scrolling != ScrollWheelScrolling::Off) {
 			const NWidgetBase *wid = this->GetWidget<NWidgetBase>(WID_SM_MAP);
 			int cursor_x = _cursor.pos.x - this->left - wid->pos_x;
 			int cursor_y = _cursor.pos.y - this->top  - wid->pos_y;
@@ -1984,7 +1888,6 @@ public:
 
 	void OnMouseOver([[maybe_unused]] Point pt, WidgetID widget) override
 	{
-		if (this->docked) return;
 		IndustryType new_highlight = IT_INVALID;
 		if (widget == WID_SM_LEGEND && this->map_type == SmallMapType::Industries) {
 			int industry_pos = GetPositionOnLegend(pt);
@@ -2001,7 +1904,7 @@ public:
 
 };
 
-SmallMapType SmallMapWindow::floating_mode = SmallMapType::Contour;
+SmallMapType SmallMapWindow::map_type = SmallMapType::Contour;
 bool SmallMapWindow::show_towns = true;
 bool SmallMapWindow::show_ind_names = false;
 int SmallMapWindow::map_height_limit = -1;
@@ -2251,66 +2154,6 @@ static WindowDesc _smallmap_desc(
 void ShowSmallMap()
 {
 	AllocateWindowDescFront<SmallMapWindow>(_smallmap_desc, 0);
-}
-
-static constexpr std::initializer_list<NWidgetPart> docked_map_widgets = {
-	NWidget(NWID_HORIZONTAL),
-		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_SM_FOLD), SetStringTip(STR_TERRITORY_FOLD),
-		NWidget(WWT_DROPDOWN, Colours::Grey, WID_SM_MODE), SetMinimalSize(92, 16), SetStringTip(STR_NULL, STR_TERRITORY_MINIMAP), SetFill(1, 0), SetResize(1, 0),
-		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_SM_ZOOM_OUT), SetStringTip(STR_TERRITORY_ZOOM_OUT),
-		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_SM_ZOOM_IN), SetStringTip(STR_TERRITORY_ZOOM_IN),
-		NWidget(WWT_RESIZEBOX, Colours::Grey),
-	EndContainer(),
-	NWidget(WWT_INSET, Colours::Grey, WID_SM_MAP), SetMinimalSize(150, 62), SetFill(1, 1), SetResize(1, 1), EndContainer(),
-};
-
-static constexpr std::initializer_list<NWidgetPart> folded_map_widgets = {
-	NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_SM_FOLD), SetStringTip(STR_TERRITORY_EXPAND),
-};
-
-static WindowDesc docked_map_desc(WindowPosition::Manual, {}, 0, 0, WindowClass::ModernMinimap, WindowClass::None,
-	{WindowDefaultFlag::NoClose, WindowDefaultFlag::NoFocus}, docked_map_widgets);
-static WindowDesc folded_map_desc(WindowPosition::Manual, {}, 0, 0, WindowClass::ModernMinimap, WindowClass::None,
-	{WindowDefaultFlag::NoClose, WindowDefaultFlag::NoFocus}, folded_map_widgets);
-
-class FoldedMinimapWindow : public Window {
-public:
-	FoldedMinimapWindow() : Window(folded_map_desc) { this->InitNested(0); }
-	void OnClick(Point, WidgetID, int) override
-	{
-		_settings_client.gui.modern_minimap_folded = false;
-		RebuildModernMinimap();
-	}
-};
-
-void ShowModernMinimap()
-{
-	if (_settings_client.gui.modern_minimap_folded) {
-		new FoldedMinimapWindow();
-	} else {
-		new SmallMapWindow(docked_map_desc, 0);
-	}
-	RelayoutModernMinimap();
-}
-
-void RelayoutModernMinimap()
-{
-	auto *map = FindWindowById(WindowClass::ModernMinimap, 0);
-	if (map == nullptr) return;
-	if (auto *smallmap = dynamic_cast<SmallMapWindow *>(map); smallmap != nullptr) {
-		smallmap->RelayoutDock();
-	} else {
-		map->SetDirty();
-		map->left = GetModernMapRect(_screen.width, _screen.height).left;
-		map->top = GetMainViewBottom() - map->height;
-		map->SetDirty();
-	}
-}
-
-static void RebuildModernMinimap()
-{
-	CloseWindowByClass(WindowClass::ModernMinimap);
-	ShowModernMinimap();
 }
 
 /**

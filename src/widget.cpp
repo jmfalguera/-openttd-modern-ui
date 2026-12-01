@@ -41,8 +41,6 @@ bool UITheme::AppliesTo(const Window &w)
 		switch (owner->window_class) {
 			case WindowClass::OperationsCentre:
 			case WindowClass::OperationsAlerts:
-			case WindowClass::ModernMinimap:
-			case WindowClass::ModernLayers:
 			case WindowClass::TransportLines:
 			case WindowClass::TownDirectory:
 			case WindowClass::TownView:

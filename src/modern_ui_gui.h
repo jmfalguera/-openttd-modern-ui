@@ -21,7 +21,9 @@ enum class ModernUIArea : uint8_t {
 enum class ModernMapLayer : uint8_t { Roads, Rails, Vehicles, Labels };
 
 bool IsModernMapLayerHidden(ModernMapLayer layer);
-void ShowModernMapLayers();
+struct Window;
+void ShowModernMapLayers(Window *toolbar, int widget);
+void SelectModernMapLayer(Window *toolbar, int row);
 bool UseModernUILayout();
 void StartModernUILayout();
 void ShowModernNavigation();
